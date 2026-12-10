@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +17,7 @@ from fleetkit.config import DEFAULT_CONFIG, haversine_km
 from fleetkit.ingest import Stop, Trip, load_route_shapes
 
 CELL_SIZE_M = 250.0
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass
@@ -166,6 +168,7 @@ def _served_stop_ids(
     trips: list[Trip],
     feed_path: str | Path | None,
     service_date: str | None,
+    warnings_out: list[str] | None = None,
 ) -> set[str]:
     """Identify every stop with at least one active trip on the chosen date."""
     served = {t.start_stop for t in trips} | {t.end_stop for t in trips}
@@ -185,8 +188,22 @@ def _served_stop_ids(
             )
             if act_tids:
                 served |= set(st_df[st_df["trip_id"].isin(act_tids)]["stop_id"].astype(str).str.strip())
-        except Exception:
-            pass
+        except Exception as exc:
+            msg = (
+                f"coverage: GTFS intermediate-stop lookup failed for {feed_path} ({exc}); "
+                "using active trip endpoint stops only (covered share reflects terminal/endpoint stops)."
+            )
+            _LOGGER.warning(msg)
+            if warnings_out is not None:
+                warnings_out.append(msg)
+    elif feed_path:
+        msg = (
+            f"coverage: feed zip {feed_path} not found for intermediate-stop lookup; "
+            "using active trip endpoint stops only."
+        )
+        _LOGGER.warning(msg)
+        if warnings_out is not None:
+            warnings_out.append(msg)
     valid_ids = {s.id for s in stops}
     return served & valid_ids
 
@@ -632,11 +649,12 @@ def compute_coverage(
     veh_year_usd = float(cfg_use.get("cost", {}).get("vehicle_year_usd", 300_000))
     dwell_min = float(cfg_use.get("rules", {}).get("min_layover_s", 300)) / 60.0
 
+    cov_warnings: list[str] = []
     demand_pts, demand_source, demand_note = load_demand_points(demand_spec, data_dir=data_dir)
     served_ids = (
         set(served_stop_ids_override)
         if served_stop_ids_override is not None
-        else _served_stop_ids(stops, trips, feed_path, service_date)
+        else _served_stop_ids(stops, trips, feed_path, service_date, warnings_out=cov_warnings)
     )
     served_stops = [s for s in stops if s.id in served_ids] or list(stops)
 
@@ -667,7 +685,10 @@ def compute_coverage(
     if feed_path and Path(feed_path).exists():
         try:
             existing_routes = load_route_shapes(feed_path, date_str=service_date, max_points_per_shape=60)
-        except Exception:
+        except Exception as exc:
+            msg = f"coverage: route shape load failed for {feed_path} ({exc}); overlap filtering used served stop points."
+            _LOGGER.warning(msg)
+            cov_warnings.append(msg)
             existing_routes = []
 
     if existing_routes:
@@ -759,13 +780,15 @@ def compute_coverage(
         "vehicles_added": int(vehicles_added),
         "coverage_share_after": cov_share_after,
         "gain_per_vehicle": gpv,
-        "greedy_guarantee": 0.632,
+        "method": "density_greedy",
+        "guarantee": None,
     }
 
     return {
         "coverage": coverage_metrics,
         "routes": routes_metrics,
         "demand_note": demand_note,
+        "warnings": cov_warnings,
         "params": {
             "walk_radius_m": int(round(walk_radius_m)),
             "stop_spacing_m": int(round(stop_spacing_m)),

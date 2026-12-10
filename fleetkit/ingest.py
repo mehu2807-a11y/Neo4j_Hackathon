@@ -214,7 +214,7 @@ def city_centre_depot(feed_path: str | Path) -> list[dict[str, Any]]:
     """Return a single default depot placed at the mean stop coordinate (city centre)."""
     p = Path(feed_path)
     try:
-        with zipfile.ZipFile(p, "r") as zf:
+        with _validate_gtfs_zip_open(p) as zf:
             stops_df = _read_gtfs_table(zf, "stops.txt", required=True)
     except (zipfile.BadZipFile, OSError, EOFError) as exc:
         raise ValueError(f"Invalid GTFS zip file ({p.name}): {exc}") from exc
@@ -267,7 +267,7 @@ def load_gtfs_zip(
     # Validate ISO date format
     dt.date.fromisoformat(date_str)
 
-    with zipfile.ZipFile(p, "r") as zf:
+    with _validate_gtfs_zip_open(p) as zf:
         agency_df = _read_gtfs_table(zf, "agency.txt", required=True)
         stops_df = _read_gtfs_table(zf, "stops.txt", required=True)
         routes_df = _read_gtfs_table(zf, "routes.txt", required=True)
@@ -519,6 +519,7 @@ def load_gtfs_zip(
         for skm, _, shkm in geom_pairs
         if shkm is not None and shkm > 0.1
     ]
+    max_hav_diff = round(max(diffs_vs_shape_hav, default=0.0), 3)
     geometry_check = {
         "sample": len(geom_pairs),
         "shape_unit_scale_to_km": unit_scale,
@@ -527,8 +528,13 @@ def load_gtfs_zip(
         "mean_abs_diff_vs_shape_haversine_pct": round(
             sum(diffs_vs_shape_hav) / max(1, len(diffs_vs_shape_hav)), 3
         ),
-        "max_abs_diff_vs_shape_haversine_pct": round(max(diffs_vs_shape_hav, default=0.0), 3),
+        "max_abs_diff_vs_shape_haversine_pct": max_hav_diff,
         "within_5pct_shape_haversine": all(d <= 5.0 for d in diffs_vs_shape_hav),
+        "within_10pct_shape_haversine": all(d <= 10.0 for d in diffs_vs_shape_hav),
+        "tolerance_note": (
+            f"shape_dist_traveled vs spherical polyline haversine max={max_hav_diff}% "
+            "(10% tolerance used to absorb GTFS rounding and WGS84 vs sphere differences)."
+        ),
     }
 
     cfg_depots = (cfg or {}).get("depots") if cfg else None

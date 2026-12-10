@@ -41,22 +41,32 @@ def price_rules(
         rep_from_base = repair_all(ctx, P_rel, base_trip_seqs, policy=policy, charge_frac=charge_frac)
         v_rel = min(len(rep_fresh.segments), len(rep_from_base.segments), base_v)
         if n_trips <= 2500 and P_rel.charge_s == 0:
-            from fleetkit.optimize import dp_split_chain, pass1_net_merge
+            from fleetkit.optimize import dp_split_chain, optimize_chains, pass1_net_merge
 
             dp_tups = [t for ch in flow_chains for t in dp_split_chain(ctx, P_rel, ch, charge_frac)]
             v_dp = len(pass1_net_merge(ctx, P_rel, dp_tups))
             b_tups = [(s.ids, s.deadhead_km, s.drive_s, s.depot_idx) for s in rep_from_base.segments]
             v_bm = len(pass1_net_merge(ctx, P_rel, b_tups))
-            v_rel = min(v_rel, v_dp, v_bm)
-        diff = base_v - v_rel
-        out.append(
-            {
-                "rule": rule_id,
-                "vehicles_without_rule": v_rel,
-                "cost_vehicles": diff,
-                "cost_usd_per_year": int(round(diff * veh_cost)),
-            }
-        )
+            opt_rel = optimize_chains(ctx, P_rel, base_trip_seqs, cfg, budget_s=2.0)
+            v_rel = min(v_rel, v_dp, v_bm, len(opt_rel.segments))
+        diff = max(0, base_v - v_rel)
+        reason = None
+        if diff == 0:
+            if rule_id == "R7":
+                reason = "0 vehicles saved: active daily chain distances are below vehicle_range_km"
+            elif rule_id in ("R2", "R8"):
+                reason = "0 vehicles saved: peak/break/daily caps already dominate depot return constraints"
+            else:
+                reason = "0 vehicles saved under 2s relaxed re-solve"
+        entry: dict[str, Any] = {
+            "rule": rule_id,
+            "vehicles_without_rule": v_rel,
+            "cost_vehicles": diff,
+            "cost_usd_per_year": int(round(diff * veh_cost)),
+        }
+        if reason is not None:
+            entry["note"] = reason
+        out.append(entry)
     return out
 
 

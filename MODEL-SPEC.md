@@ -827,7 +827,8 @@ Add keys, never rename.
     "vehicles_added": 0,
     "coverage_share_after": 0.0,
     "gain_per_vehicle": 0.0,
-    "greedy_guarantee": 0.632
+    "method": "density_greedy",
+    "guarantee": null
   },
   "notes": ""
 }
@@ -923,6 +924,6 @@ fleetkit routes   --coverage <dir> --budget 5 --k 3 --out <dir>
 4. **Vehicles & cost:** For each corridor $c$:
    $$\text{round\_trip\_min} = \frac{2 \cdot \text{length\_km}}{\text{speed\_kmh}} \cdot 60 + 2 \cdot \text{terminus\_dwell\_min}$$
    $$\text{vehicles}(c) = \left\lceil \frac{\text{round\_trip\_min}}{\text{headway\_min}} \right\rceil, \qquad \text{cost\_year}(c) = \text{vehicles}(c) \cdot \text{vehicle\_year\_usd}$$
-5. **Submodular selection & local search:** Greedy selection maximizes marginal $\text{gain}(c \mid S) / \text{vehicles}(c)$ within the vehicle budget and route cap $k$, followed by a 1-pass single-corridor swap search improving coverage per vehicle. Outputs explicitly state that selected corridors achieve at least 63 percent of the optimum, by the greedy guarantee for submodular coverage.
+5. **Budgeted density-greedy selection & local search:** Greedy selection maximizes marginal $\text{gain}(c \mid S) / \text{vehicles}(c)$ within the vehicle budget and route cap $k$, followed by a 1-pass single-corridor swap search improving coverage per vehicle (screening heuristic without an approximation guarantee under knapsack budgets; replaced by exact CP-SAT in Phase 5).
 6. **Guarded add-to-plan (`fleetkit/routes.py`):** Converts selected corridors to bidirectional headway trips in integer seconds and solves the combined network schedule in a guarded scenario (`plan_with_routes.json` / `scenario_with_routes.json`), never overwriting the base plan if a check fails.
 

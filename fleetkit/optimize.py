@@ -187,6 +187,11 @@ def dp_split_chain(
             if ev is None:
                 if j == i + 1:
                     b0 = try_build(ctx, P, sub, charge_frac)
+                    if not b0.legal:
+                        trip_obj = ctx.trips[sub[0]]
+                        raise ValueError(
+                            f"Trip {trip_obj.id} is illegal as a singleton chain under active rules: {b0.violations}"
+                        )
                     cand = (dp[i][0] + 1, dp[i][1] + b0.deadhead_km, dp[i][2])
                     if cand < dp[j]:
                         dp[j] = cand

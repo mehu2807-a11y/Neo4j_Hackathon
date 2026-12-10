@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import logging
 import math
 import subprocess
 import sys
 from typing import Any
 
 from fleetkit.config import config_hash, locked_rule_diffs
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def plan_hash(plan: dict[str, Any]) -> str:
@@ -25,16 +28,30 @@ def plan_hash(plan: dict[str, Any]) -> str:
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def current_git_sha() -> str:
+def current_git_state() -> tuple[str, bool]:
+    """Return (short HEAD SHA, dirty flag from git status --porcelain) with logged fallback."""
     try:
-        out = subprocess.check_output(
+        sha = subprocess.check_output(
             ["git", "rev-parse", "--short", "HEAD"],
             stderr=subprocess.DEVNULL,
             text=True,
         ).strip()
-        return out or "uncommitted"
-    except Exception:
-        return "uncommitted"
+        porcelain = subprocess.check_output(
+            ["git", "status", "--porcelain"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        return (sha or "no-git-head"), bool(porcelain)
+    except Exception as exc:
+        import warnings
+
+        warnings.warn(f"git state lookup failed: {exc}", RuntimeWarning, stacklevel=2)
+        return "no-git-head", True
+
+
+def current_git_sha() -> str:
+    sha, _ = current_git_state()
+    return sha
 
 
 def peak_memory_mb() -> float:
@@ -68,16 +85,16 @@ def peak_memory_mb() -> float:
             handle = k32.GetCurrentProcess()
             if psapi.GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb):
                 return round(pmc.PeakWorkingSetSize / 1048576.0, 1)
-        except Exception:
-            pass
+        except Exception as exc:
+            _LOGGER.warning("peak_memory_mb (win32) failed: %s", exc)
     else:
         try:
             import resource
 
             rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
             return round((rss / 1024.0) if sys.platform.startswith("linux") else (rss / 1048576.0), 1)
-        except Exception:
-            pass
+        except Exception as exc:
+            _LOGGER.warning("peak_memory_mb (posix) failed: %s", exc)
     return 0.0
 
 
@@ -166,6 +183,8 @@ def build_metrics(
     evidence: dict[str, Any],
     coverage_res: dict[str, Any] | None = None,
     routes_res: dict[str, Any] | None = None,
+    baseline_res: dict[str, Any] | None = None,
+    warnings_list: list[str] | None = None,
 ) -> dict[str, Any]:
     """Assemble metrics.json matching spec §17 schema exactly plus supporting evidence."""
     chains = plan["chains"]
@@ -173,7 +192,14 @@ def build_metrics(
     blocks = {t.get("block_id") for t in plan["trips"] if t.get("block_id")}
     has_baseline = len(blocks) > 0
     m2 = len(blocks) if has_baseline else None
-    m3 = (len(blocks) - V) if has_baseline else None
+    base_data = dict(baseline_res or {})
+    if has_baseline and "blocks" not in base_data:
+        base_data["blocks"] = m2
+    op_vehicles = base_data.get("operator_vehicles")
+    if has_baseline and op_vehicles is not None:
+        m3 = int(op_vehicles) - V
+    else:
+        m3 = None
 
     in_km = sum(float(c["in_service_km"]) for c in chains)
     dh_km = sum(float(c["deadhead_km"]) for c in chains)
@@ -213,8 +239,9 @@ def build_metrics(
     annual_driver_usd = round(total_drive_h * drv_hr_usd * 365.0, 0)
     annual_fuel_usd = round(total_km * fuel_km_usd * 365.0, 0)
     annual_operating_usd = round(annual_vehicle_usd + annual_driver_usd + annual_fuel_usd, 0)
-    baseline_annual_veh_usd = round((m2 * veh_yr_usd) if m2 is not None else annual_vehicle_usd, 0)
-    annual_vehicle_savings_usd = round(baseline_annual_veh_usd - annual_vehicle_usd, 0) if m2 is not None else 0.0
+    ref_v = int(op_vehicles) if op_vehicles is not None else V
+    baseline_annual_veh_usd = round(ref_v * veh_yr_usd, 0)
+    annual_vehicle_savings_usd = round(baseline_annual_veh_usd - annual_vehicle_usd, 0) if op_vehicles is not None else 0.0
 
     sorted_d = sorted(drives)
     nd = len(sorted_d)
@@ -229,7 +256,7 @@ def build_metrics(
         "mean_chain_drive_hours": round(mean_d / 3600.0, 2),
         "median_chain_drive_hours": round(median_d / 3600.0, 2),
         "drive_hours_iqr": round((q75_d - q25_d) / 3600.0, 2),
-        "capacity_utilisation_pct": round((mean_d / max_day_s) * 100.0, 1),
+        "driving_cap_use_pct": round((mean_d / max_day_s) * 100.0, 1),
         "annual_vehicle_usd": annual_vehicle_usd,
         "annual_driver_usd": annual_driver_usd,
         "annual_fuel_usd": annual_fuel_usd,
@@ -245,6 +272,7 @@ def build_metrics(
         },
     }
 
+    sha_val, dirty_val = current_git_state()
     return {
         "schema_version": "1.0",
         "score_version": "score_v1",
@@ -254,7 +282,8 @@ def build_metrics(
         "day_type": day_type,
         "created_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "config_hash": config_hash(cfg),
-        "code_git_sha": current_git_sha(),
+        "code_git_sha": sha_val,
+        "dirty": dirty_val,
         "trips_total": trips_total,
         "trips_expanded": trips_expanded,
         "trips_covered": trips_expanded - int(chk["uncovered_trips"]),
@@ -283,8 +312,10 @@ def build_metrics(
         "plan_hash": p_hash,
         "legal": legal,
         "objective_J": J,
+        "diagnostic_note": "score_v1 and Band A/B/C are internal tuning diagnostics, not external agency validation",
         "loss_breakdown": loss_dec,
         "evaluation_matrix": eval_matrix,
+        "baseline": base_data,
         "scenarios": {
             "rule_price": price_map,
             "depot_closed": {"vehicles": dc_res["vehicles"], "deadhead_km": dc_res["deadhead_km"]},
@@ -306,9 +337,11 @@ def build_metrics(
             "vehicles_added": 0,
             "coverage_share_after": 0.0,
             "gain_per_vehicle": 0.0,
-            "greedy_guarantee": 0.632,
+            "method": "density_greedy",
+            "guarantee": None,
         },
-        "notes": "operator baseline from GTFS block_id" if has_baseline else "no operator baseline",
+        "warnings": list(warnings_list or []),
+        "notes": "operator vehicles estimated by chaining published block_id run groups under active rules" if has_baseline else "no operator baseline",
         "band": band,
         "vehicles_lb_concurrency": int(bound["lb_concurrency"]),
         "vehicles_lb_hours": int(bound["lb_hours"]),

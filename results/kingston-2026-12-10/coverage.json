@@ -12,9 +12,11 @@
     "vehicles_added": 3,
     "coverage_share_after": 0.824,
     "gain_per_vehicle": 16382.53,
-    "greedy_guarantee": 0.632
+    "method": "density_greedy",
+    "guarantee": null
   },
   "demand_note": "Stop-density proxy (no CSV or GHSL uploaded)",
+  "warnings": [],
   "params": {
     "walk_radius_m": 400,
     "stop_spacing_m": 400,

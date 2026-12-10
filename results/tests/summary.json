@@ -7,7 +7,7 @@
       "name": "Trip count equals independent manual count",
       "pass": true,
       "detail": "manual=1704, ingested=1704, store=1704",
-      "seconds": 0.126
+      "seconds": 0.161
     },
     {
       "id": "T02",
@@ -21,21 +21,21 @@
       "name": "Checker reports 0 violations and catches planted fault",
       "pass": true,
       "detail": "violations=0, planted_caught=True",
-      "seconds": 0.032
+      "seconds": 0.037
     },
     {
       "id": "T04",
       "name": "V >= LB and sweep equals brute force on 200 trips",
       "pass": true,
       "detail": "V=152 >= LB=143, 200-trip sweep=80 == brute=80",
-      "seconds": 2.338
+      "seconds": 2.986
     },
     {
       "id": "T05",
       "name": "Flow and assignment solvers give same chain count",
       "pass": true,
       "detail": "network_simplex=134 (cost=5319971), assignment=134",
-      "seconds": 1.107
+      "seconds": 1.052
     },
     {
       "id": "T06",
@@ -49,28 +49,28 @@
       "name": "Determinism: identical hash and simulation on rerun",
       "pass": true,
       "detail": "hash=sha256:f16c0056d7cccf1b, spares_p95=2 == 2",
-      "seconds": 21.563
+      "seconds": 32.347
     },
     {
       "id": "T08",
       "name": "Duty sheet CSV round trip",
       "pass": true,
       "detail": "152 chains round-tripped cleanly via CSV",
-      "seconds": 0.012
+      "seconds": 0.017
     },
     {
       "id": "T09",
       "name": "Frequency trap expansion count correct",
       "pass": true,
       "detail": "templates=1, expanded=12, expected=12",
-      "seconds": 0.019
+      "seconds": 0.035
     },
     {
       "id": "T10",
       "name": "Midnight trips (25:10) and calendar exceptions",
       "pass": true,
       "detail": "25:10:00=90600s, late_in_wk=True, sat_clean=True, holiday_exception_su=True",
-      "seconds": 0.018
+      "seconds": 0.023
     },
     {
       "id": "T11",
@@ -90,28 +90,28 @@
       "id": "T13",
       "name": "Speed: ~5,000 trips under 300 s",
       "pass": true,
-      "detail": "trips=5112, chains=519, elapsed=6.01s (<300s), legal=True",
-      "seconds": 6.014
+      "detail": "trips=5112, chains=519, elapsed=7.17s (<300s), legal=True",
+      "seconds": 7.179
     },
     {
       "id": "T14",
       "name": "Rule price stability across 3 runs",
       "pass": true,
-      "detail": "prices=[{\"rule\": \"R2\", \"cost_vehicles\": 1}, {\"rule\": \"R3\", \"cost_vehicles\": 0}, {\"rule\": \"R5\", \"cost_vehicles\": 7}, {\"rule\": \"R7\", \"cost_vehicles\": 0}, {\"rule\": \"R8\", \"cost_vehicles\": 0}]",
-      "seconds": 21.58
+      "detail": "prices=[{\"rule\": \"R2\", \"cost_vehicles\": 5}, {\"rule\": \"R3\", \"cost_vehicles\": 0}, {\"rule\": \"R5\", \"cost_vehicles\": 14}, {\"rule\": \"R7\", \"cost_vehicles\": 0}, {\"rule\": \"R8\", \"cost_vehicles\": 0}]",
+      "seconds": 236.862
     },
     {
       "id": "T15",
       "name": "New process reopens .rl store with equal counts",
       "pass": true,
       "detail": "reopened subprocess: trips=1704, chains=152, coverage_uncovered=0",
-      "seconds": 0.232
+      "seconds": 0.332
     },
     {
       "id": "T16",
       "name": "Report and metrics schema complete with no nulls",
       "pass": true,
-      "detail": "missing_keys=none, report_chars=6093, bad_tokens=False",
+      "detail": "missing_keys=none, report_chars=7183, bad_tokens=False",
       "seconds": 0.0
     }
   ]

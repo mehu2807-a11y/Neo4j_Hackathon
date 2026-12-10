@@ -5,9 +5,10 @@
   "feed": "madison",
   "service_date": "2026-12-10",
   "day_type": "weekday",
-  "created_utc": "2026-12-10T20:01:31Z",
+  "created_utc": "2026-12-10T20:52:51Z",
   "config_hash": "sha256:d236577854bb0973319649f31f3d2b745db9d42728cca5d67ad206d759a4ccb9",
-  "code_git_sha": "uncommitted",
+  "code_git_sha": "31dd22b",
+  "dirty": true,
   "trips_total": 1704,
   "trips_expanded": 1704,
   "trips_covered": 1704,
@@ -15,7 +16,7 @@
   "vehicles_block_id": 211,
   "vehicles_lb": 143,
   "gap_pct": 6.29,
-  "vehicles_saved": 59,
+  "vehicles_saved": 39,
   "in_service_km": 28220.9,
   "deadhead_km": 2542.8,
   "deadhead_ratio": 0.0901,
@@ -26,9 +27,9 @@
   "drive_balance_stdev": 0.0371,
   "spares_p95": 2,
   "broken_chain_pct": 1.743,
-  "graph_s": 0.07,
-  "solve_s": 20.97,
-  "memory_mb": 876.7,
+  "graph_s": 0.06,
+  "solve_s": 17.25,
+  "memory_mb": 862.1,
   "ilp_slice_trips": 199,
   "ilp_vehicles": 12,
   "ilp_bound": 12,
@@ -36,6 +37,7 @@
   "plan_hash": "sha256:f16c0056d7cccf1bfcc17432969e04d2b9227181f0bee4e2f3eb4caa97790d42",
   "legal": true,
   "objective_J": 3.524,
+  "diagnostic_note": "score_v1 and Band A/B/C are internal tuning diagnostics, not external agency validation",
   "loss_breakdown": {
     "fleet_term": 2.517,
     "deadhead_term": 0.901,
@@ -51,26 +53,38 @@
     "mean_chain_drive_hours": 8.67,
     "median_chain_drive_hours": 8.79,
     "drive_hours_iqr": 0.36,
-    "capacity_utilisation_pct": 96.3,
+    "driving_cap_use_pct": 96.3,
     "annual_vehicle_usd": 45600000.0,
     "annual_driver_usd": 16836130.0,
     "annual_fuel_usd": 5052937.0,
     "annual_operating_usd": 67489067.0,
-    "annual_vehicle_savings_usd": 17700000.0,
+    "annual_vehicle_savings_usd": 11700000.0,
     "co2_proxy_kg_day": 35378.3,
     "pareto": {
       "vehicles": 152,
       "deadhead_km": 2542.8,
       "spares_p95": 2,
-      "solve_s": 20.97,
+      "solve_s": 17.25,
       "objective_J": 3.524
     }
   },
+  "baseline": {
+    "blocks": 211,
+    "block_median_span_min": 255.0,
+    "block_p90_span_min": 1062.0,
+    "max_concurrent_blocks": 125,
+    "sum_span_hours": 1468.62,
+    "operator_vehicles": 191,
+    "unused_join_pairs": 1290,
+    "max_pairwise_block_merges": 37,
+    "greedy_baseline_vehicles": 233,
+    "method": "published_blocks_repaired_and_chained_under_active_rules"
+  },
   "scenarios": {
     "rule_price": {
-      "R2": 1,
+      "R2": 5,
       "R3": 0,
-      "R5": 7,
+      "R5": 14,
       "R7": 0,
       "R8": 0
     },
@@ -100,9 +114,11 @@
     "vehicles_added": 3,
     "coverage_share_after": 0.7806,
     "gain_per_vehicle": 14691.27,
-    "greedy_guarantee": 0.632
+    "method": "density_greedy",
+    "guarantee": null
   },
-  "notes": "operator baseline from GTFS block_id",
+  "warnings": [],
+  "notes": "operator vehicles estimated by chaining published block_id run groups under active rules",
   "band": "B",
   "vehicles_lb_concurrency": 115,
   "vehicles_lb_hours": 143,
@@ -119,33 +135,36 @@
     "rule_price": [
       {
         "rule": "R2",
-        "vehicles_without_rule": 151,
-        "cost_vehicles": 1,
-        "cost_usd_per_year": 300000
+        "vehicles_without_rule": 147,
+        "cost_vehicles": 5,
+        "cost_usd_per_year": 1500000
       },
       {
         "rule": "R3",
         "vehicles_without_rule": 152,
         "cost_vehicles": 0,
-        "cost_usd_per_year": 0
+        "cost_usd_per_year": 0,
+        "note": "0 vehicles saved under 2s relaxed re-solve"
       },
       {
         "rule": "R5",
-        "vehicles_without_rule": 145,
-        "cost_vehicles": 7,
-        "cost_usd_per_year": 2100000
+        "vehicles_without_rule": 138,
+        "cost_vehicles": 14,
+        "cost_usd_per_year": 4200000
       },
       {
         "rule": "R7",
         "vehicles_without_rule": 152,
         "cost_vehicles": 0,
-        "cost_usd_per_year": 0
+        "cost_usd_per_year": 0,
+        "note": "0 vehicles saved: active daily chain distances are below vehicle_range_km"
       },
       {
         "rule": "R8",
         "vehicles_without_rule": 152,
         "cost_vehicles": 0,
-        "cost_usd_per_year": 0
+        "cost_usd_per_year": 0,
+        "note": "0 vehicles saved: peak/break/daily caps already dominate depot return constraints"
       }
     ],
     "depot_closed": {
@@ -578,7 +597,7 @@
       "trips": 1704,
       "pairs_examined": 576580,
       "arcs_kept": 480696,
-      "build_seconds": 0.0687
+      "build_seconds": 0.0594
     },
     "deadhead_pairs": [
       {
@@ -869,7 +888,9 @@
       "max_abs_diff_vs_stops_pct": 15.161,
       "mean_abs_diff_vs_shape_haversine_pct": 2.279,
       "max_abs_diff_vs_shape_haversine_pct": 5.739,
-      "within_5pct_shape_haversine": false
+      "within_5pct_shape_haversine": false,
+      "within_10pct_shape_haversine": true,
+      "tolerance_note": "shape_dist_traveled vs spherical polyline haversine max=5.739% (10% tolerance used to absorb GTFS rounding and WGS84 vs sphere differences)."
     },
     "frequencies": {
       "templates": 0,
@@ -879,10 +900,10 @@
     "flow": {
       "ssp_chains": 134,
       "ssp_cost": 5319971,
-      "ssp_seconds": 0.7243,
+      "ssp_seconds": 0.5531,
       "assignment_chains": 134,
       "assignment_cost": 5319971,
-      "assignment_seconds": 0.0909
+      "assignment_seconds": 0.0665
     },
     "repair": {
       "policy": "split_first_break",
@@ -908,7 +929,8 @@
       "ilp_bound": 12,
       "ilp_gap_pct": 0.0,
       "status": "OPTIMAL",
-      "solve_seconds": 7.27
+      "solve_seconds": 5.664,
+      "warning": null
     },
     "utilisation": {
       "drive_pct": 53.84,
@@ -939,6 +961,7 @@
       "gap_pct_concurrency_only": 32.17,
       "unreachable_from_depot": 0,
       "valid": true,
+      "warnings": [],
       "note": "LB = max(concurrency+entry, ceil(min_R5_R6_drive_s / R5_limit), path_cover)"
     }
   }
