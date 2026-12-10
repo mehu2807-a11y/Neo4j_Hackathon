@@ -1,0 +1,3 @@
+T02 PASS Every trip in exactly one chain
+uncovered=0, duplicated=0, chains=152
+(0.00 s)

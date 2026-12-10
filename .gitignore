@@ -1,0 +1,24 @@
+# Environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# Ephemeral UI runs, uploads, and temp test stores
+runs/*
+!runs/demo-madison-weekday/
+!runs/demo-madison-weekday/**
+runs/_uploads/
+stores/ui_*.rl
+results/tuning/stores/

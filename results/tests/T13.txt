@@ -1,0 +1,3 @@
+T13 PASS Speed: ~5,000 trips under 300 s
+trips=5112, chains=519, elapsed=6.01s (<300s), legal=True
+(6.01 s)

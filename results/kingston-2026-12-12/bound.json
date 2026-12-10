@@ -1,0 +1,13 @@
+{
+  "vehicles": 86,
+  "lb_concurrency": 43,
+  "lb_entry": 0,
+  "lb_hours": 67,
+  "lb_cover": 61,
+  "lb": 67,
+  "gap_pct": 28.36,
+  "gap_pct_concurrency_only": 100.0,
+  "unreachable_from_depot": 0,
+  "valid": true,
+  "note": "LB = max(max_concurrent_trips + depot_entry, ceil(in_service_s / R5_limit), full_arc_path_cover)"
+}

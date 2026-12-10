@@ -1,0 +1,763 @@
+{
+  "schema_version": "1.0",
+  "score_version": "score_v1",
+  "run_id": "kingston-2026-12-10",
+  "feed": "kingston",
+  "service_date": "2026-12-10",
+  "day_type": "weekday",
+  "created_utc": "2026-12-10T20:04:28Z",
+  "config_hash": "sha256:d236577854bb0973319649f31f3d2b745db9d42728cca5d67ad206d759a4ccb9",
+  "code_git_sha": "uncommitted",
+  "trips_total": 1485,
+  "trips_expanded": 1485,
+  "trips_covered": 1485,
+  "chains": 91,
+  "vehicles_block_id": 103,
+  "vehicles_lb": 85,
+  "gap_pct": 7.06,
+  "vehicles_saved": 12,
+  "in_service_km": 17646.1,
+  "deadhead_km": 781.1,
+  "deadhead_ratio": 0.0443,
+  "empty_minutes": 2621.8,
+  "rule_violations": 0,
+  "uncovered_trips": 0,
+  "max_chain_drive_s": 32384,
+  "drive_balance_stdev": 0.0368,
+  "spares_p95": 2,
+  "broken_chain_pct": 3.022,
+  "graph_s": 0.06,
+  "solve_s": 19.37,
+  "memory_mb": 709.6,
+  "ilp_slice_trips": 192,
+  "ilp_vehicles": 13,
+  "ilp_bound": 13,
+  "ilp_gap_pct": 0.0,
+  "plan_hash": "sha256:3032b604912f12a50181b00787056627d8e141b6195b826de6e63a29f6bd588e",
+  "legal": true,
+  "objective_J": 3.442,
+  "loss_breakdown": {
+    "fleet_term": 2.824,
+    "deadhead_term": 0.443,
+    "robustness_term": 0.176,
+    "time_term": 0.0,
+    "gate_penalty": 0.0,
+    "total_J": 3.442
+  },
+  "evaluation_matrix": {
+    "deadhead_ratio_pct": 4.43,
+    "total_km_day": 18427.2,
+    "total_drive_hours_day": 787.9,
+    "mean_chain_drive_hours": 8.66,
+    "median_chain_drive_hours": 8.73,
+    "drive_hours_iqr": 0.37,
+    "capacity_utilisation_pct": 96.2,
+    "annual_vehicle_usd": 27300000.0,
+    "annual_driver_usd": 10065376.0,
+    "annual_fuel_usd": 3026672.0,
+    "annual_operating_usd": 40392048.0,
+    "annual_vehicle_savings_usd": 3600000.0,
+    "co2_proxy_kg_day": 21191.3,
+    "pareto": {
+      "vehicles": 91,
+      "deadhead_km": 781.1,
+      "spares_p95": 2,
+      "solve_s": 19.37,
+      "objective_J": 3.442
+    }
+  },
+  "scenarios": {
+    "rule_price": {
+      "R2": 0,
+      "R3": 0,
+      "R5": 0,
+      "R7": 0,
+      "R8": 0
+    },
+    "depot_closed": {
+      "vehicles": 93,
+      "deadhead_km": 1272.6
+    },
+    "electric": {
+      "vehicles": 93,
+      "infeasible_chains": 24
+    },
+    "cut_k": {
+      "k": 5,
+      "dropped_trips": 69
+    }
+  },
+  "coverage": {
+    "demand_total": 3646404.5,
+    "demand_covered": 2955447.6,
+    "covered_share": 0.8105,
+    "walk_radius_m": 400,
+    "demand_source": "proxy"
+  },
+  "routes": {
+    "candidates": 27,
+    "chosen": 1,
+    "vehicles_added": 3,
+    "coverage_share_after": 0.824,
+    "gain_per_vehicle": 16382.53,
+    "greedy_guarantee": 0.632
+  },
+  "notes": "operator baseline from GTFS block_id",
+  "band": "B",
+  "vehicles_lb_concurrency": 58,
+  "vehicles_lb_hours": 85,
+  "vehicles_lb_cover": 79,
+  "gap_pct_concurrency_only": 56.9,
+  "deterministic": true,
+  "duplicated_trips": 0,
+  "violating_chains": 0,
+  "locked_rule_changes": [],
+  "flow_chains_ssp": 79,
+  "flow_chains_assignment": 79,
+  "two_solvers_agree": true,
+  "scenario_detail": {
+    "rule_price": [
+      {
+        "rule": "R2",
+        "vehicles_without_rule": 91,
+        "cost_vehicles": 0,
+        "cost_usd_per_year": 0
+      },
+      {
+        "rule": "R3",
+        "vehicles_without_rule": 91,
+        "cost_vehicles": 0,
+        "cost_usd_per_year": 0
+      },
+      {
+        "rule": "R5",
+        "vehicles_without_rule": 91,
+        "cost_vehicles": 0,
+        "cost_usd_per_year": 0
+      },
+      {
+        "rule": "R7",
+        "vehicles_without_rule": 91,
+        "cost_vehicles": 0,
+        "cost_usd_per_year": 0
+      },
+      {
+        "rule": "R8",
+        "vehicles_without_rule": 91,
+        "cost_vehicles": 0,
+        "cost_usd_per_year": 0
+      }
+    ],
+    "depot_closed": {
+      "closed_depot": "D1",
+      "vehicles": 93,
+      "base_vehicles": 91,
+      "extra_vehicles": 2,
+      "deadhead_km": 1272.6,
+      "extra_deadhead_km": 491.4,
+      "extra_cost_usd_per_year": 656393,
+      "legal": true,
+      "uses_closed_depot": false,
+      "splits_created": 125
+    },
+    "electric": {
+      "range_km": 220.0,
+      "charge_min": 60,
+      "vehicles": 93,
+      "base_vehicles": 91,
+      "extra_vehicles": 2,
+      "base_chains_that_fit": 67,
+      "infeasible_chains": 24,
+      "infeasible_detail": [
+        {
+          "chain": 1,
+          "rules": [
+            "R5"
+          ],
+          "km": 221.3
+        },
+        {
+          "chain": 6,
+          "rules": [
+            "R5"
+          ],
+          "km": 240.4
+        },
+        {
+          "chain": 14,
+          "rules": [
+            "R7"
+          ],
+          "km": 260.2
+        },
+        {
+          "chain": 15,
+          "rules": [
+            "R5"
+          ],
+          "km": 215.4
+        },
+        {
+          "chain": 18,
+          "rules": [
+            "R7"
+          ],
+          "km": 220.9
+        },
+        {
+          "chain": 19,
+          "rules": [
+            "R5"
+          ],
+          "km": 203.1
+        },
+        {
+          "chain": 21,
+          "rules": [
+            "R5"
+          ],
+          "km": 205.7
+        },
+        {
+          "chain": 27,
+          "rules": [
+            "R5"
+          ],
+          "km": 204.2
+        },
+        {
+          "chain": 30,
+          "rules": [
+            "R5"
+          ],
+          "km": 222.7
+        },
+        {
+          "chain": 37,
+          "rules": [
+            "R7"
+          ],
+          "km": 232.7
+        },
+        {
+          "chain": 42,
+          "rules": [
+            "R5"
+          ],
+          "km": 228.3
+        },
+        {
+          "chain": 47,
+          "rules": [
+            "R4",
+            "R5"
+          ],
+          "km": 215.8
+        },
+        {
+          "chain": 52,
+          "rules": [
+            "R5"
+          ],
+          "km": 239.4
+        },
+        {
+          "chain": 56,
+          "rules": [
+            "R5"
+          ],
+          "km": 206.4
+        },
+        {
+          "chain": 59,
+          "rules": [
+            "R5"
+          ],
+          "km": 193.2
+        },
+        {
+          "chain": 60,
+          "rules": [
+            "R5"
+          ],
+          "km": 216.3
+        },
+        {
+          "chain": 63,
+          "rules": [
+            "R7"
+          ],
+          "km": 224.1
+        },
+        {
+          "chain": 65,
+          "rules": [
+            "R5"
+          ],
+          "km": 194.5
+        },
+        {
+          "chain": 67,
+          "rules": [
+            "R7"
+          ],
+          "km": 244.9
+        },
+        {
+          "chain": 73,
+          "rules": [
+            "R4",
+            "R5"
+          ],
+          "km": 187.8
+        },
+        {
+          "chain": 74,
+          "rules": [
+            "R7"
+          ],
+          "km": 221.1
+        },
+        {
+          "chain": 75,
+          "rules": [
+            "R5"
+          ],
+          "km": 232.6
+        },
+        {
+          "chain": 82,
+          "rules": [
+            "R7"
+          ],
+          "km": 248.9
+        },
+        {
+          "chain": 83,
+          "rules": [
+            "R7"
+          ],
+          "km": 224.9
+        }
+      ],
+      "charges_used": 33,
+      "legal": true,
+      "energy_never_negative": true,
+      "splits_created": 29
+    },
+    "cut_k": {
+      "k": 5,
+      "vehicles": 86,
+      "base_vehicles": 91,
+      "vehicles_removed": 5,
+      "dropped_trips": 69,
+      "rescued_trips": 11,
+      "rider_weight_lost": 4450.52,
+      "rider_weight_share_pct": 3.116,
+      "dropped_by_route": {
+        "10": 11,
+        "15": 1,
+        "16": 1,
+        "4": 9,
+        "501": 16,
+        "502": 29,
+        "701": 2
+      },
+      "cheapest_chains_dropped": [
+        {
+          "chain": 32,
+          "weight": 953.43,
+          "trips": 14
+        },
+        {
+          "chain": 90,
+          "weight": 970.12,
+          "trips": 16
+        },
+        {
+          "chain": 89,
+          "weight": 976.1,
+          "trips": 17
+        },
+        {
+          "chain": 86,
+          "weight": 1005.25,
+          "trips": 15
+        },
+        {
+          "chain": 30,
+          "weight": 1071.13,
+          "trips": 18
+        }
+      ],
+      "legal": true,
+      "explanation": "Dropped k lowest-rider-weight chains and re-inserted highest-weight displaced trips where all hard rules hold."
+    }
+  },
+  "evidence": {
+    "arcs": {
+      "trips": 1485,
+      "pairs_examined": 440160,
+      "arcs_kept": 408294,
+      "build_seconds": 0.0553
+    },
+    "deadhead_pairs": [
+      {
+        "from_trip": "2404869:709202:716891",
+        "to_trip": "2405145:710969:719116",
+        "from_stop": "S02078",
+        "to_stop": "S02078",
+        "from_stop_name": "Cataraqui Centre",
+        "to_stop_name": "Cataraqui Centre",
+        "distance_km": 0.0,
+        "deadhead_s": 0,
+        "gap_s": 960,
+        "needed_s": 300,
+        "possible": true,
+        "arc_cost": 0.0
+      },
+      {
+        "from_trip": "2405217:711284:716773",
+        "to_trip": "2404825:710706:716863",
+        "from_stop": "S02078",
+        "to_stop": "00814",
+        "from_stop_name": "Cataraqui Centre",
+        "to_stop_name": "695 Innovation Dr.",
+        "distance_km": 10.759,
+        "deadhead_s": 1937,
+        "gap_s": -540,
+        "needed_s": 2237,
+        "possible": false,
+        "arc_cost": null
+      },
+      {
+        "from_trip": "2404875:707445:717199",
+        "to_trip": "2404966:714995:717207",
+        "from_stop": "S09056",
+        "to_stop": "00832",
+        "from_stop_name": "First Canada / Weller",
+        "to_stop_name": "First Canada / Weller",
+        "distance_km": 0.053,
+        "deadhead_s": 120,
+        "gap_s": 420,
+        "needed_s": 420,
+        "possible": true,
+        "arc_cost": 77.26
+      },
+      {
+        "from_trip": "2404517:715900:716993",
+        "to_trip": "2404518:714614:716617",
+        "from_stop": "S02079",
+        "to_stop": "S02036",
+        "from_stop_name": "Cataraqui Centre",
+        "to_stop_name": "Downtown",
+        "distance_km": 7.433,
+        "deadhead_s": 1338,
+        "gap_s": -600,
+        "needed_s": 1638,
+        "possible": false,
+        "arc_cost": null
+      },
+      {
+        "from_trip": "2404878:711592:717180",
+        "to_trip": "2404969:716329:719000",
+        "from_stop": "S09056",
+        "to_stop": "00832",
+        "from_stop_name": "First Canada / Weller",
+        "to_stop_name": "First Canada / Weller",
+        "distance_km": 0.053,
+        "deadhead_s": 120,
+        "gap_s": 540,
+        "needed_s": 420,
+        "possible": true,
+        "arc_cost": 77.26
+      },
+      {
+        "from_trip": "2404764:708095:716786",
+        "to_trip": "2404754:715297:716717",
+        "from_stop": "S02070",
+        "to_stop": "S02080",
+        "from_stop_name": "St. Lawrence College",
+        "to_stop_name": "Innovation / Highway 15",
+        "distance_km": 8.367,
+        "deadhead_s": 1506,
+        "gap_s": -540,
+        "needed_s": 1806,
+        "possible": false,
+        "arc_cost": null
+      },
+      {
+        "from_trip": "2404379:709822:719000",
+        "to_trip": "2405569:708349:717006",
+        "from_stop": "S09037",
+        "to_stop": "S02085",
+        "from_stop_name": "Centre 70 Park and Ride",
+        "to_stop_name": "Cataraqui Centre",
+        "distance_km": 4.02,
+        "deadhead_s": 724,
+        "gap_s": 1140,
+        "needed_s": 1024,
+        "possible": true,
+        "arc_cost": 628.22
+      },
+      {
+        "from_trip": "2405012:708863:718961",
+        "to_trip": "2404758:709173:716786",
+        "from_stop": "S02039",
+        "to_stop": "S02080",
+        "from_stop_name": "Downtown",
+        "to_stop_name": "Innovation / Highway 15",
+        "distance_km": 5.47,
+        "deadhead_s": 985,
+        "gap_s": -600,
+        "needed_s": 1285,
+        "possible": false,
+        "arc_cost": null
+      },
+      {
+        "from_trip": "2404614:709066:716718",
+        "to_trip": "2404637:711464:716718",
+        "from_stop": "S02040",
+        "to_stop": "S02040",
+        "from_stop_name": "Downtown",
+        "to_stop_name": "Downtown",
+        "distance_km": 0.0,
+        "deadhead_s": 0,
+        "gap_s": 480,
+        "needed_s": 300,
+        "possible": true,
+        "arc_cost": 0.0
+      },
+      {
+        "from_trip": "2404537:715025:716769",
+        "to_trip": "2405587:711863:717180",
+        "from_stop": "S02079",
+        "to_stop": "00728",
+        "from_stop_name": "Cataraqui Centre",
+        "to_stop_name": "Grant Timmins / Dalton",
+        "distance_km": 4.238,
+        "deadhead_s": 763,
+        "gap_s": -600,
+        "needed_s": 1063,
+        "possible": false,
+        "arc_cost": null
+      },
+      {
+        "from_trip": "2404347:715551:716873",
+        "to_trip": "2405020:712350:717046",
+        "from_stop": "09127",
+        "to_stop": "S02077",
+        "from_stop_name": "VIA Rail Station",
+        "to_stop_name": "Cataraqui Centre",
+        "distance_km": 2.75,
+        "deadhead_s": 495,
+        "gap_s": 840,
+        "needed_s": 795,
+        "possible": true,
+        "arc_cost": 429.55
+      },
+      {
+        "from_trip": "2405188:709520:716913",
+        "to_trip": "2405077:715825:719135",
+        "from_stop": "S02037",
+        "to_stop": "S02039",
+        "from_stop_name": "Downtown",
+        "to_stop_name": "Downtown",
+        "distance_km": 0.053,
+        "deadhead_s": 120,
+        "gap_s": -600,
+        "needed_s": 420,
+        "possible": false,
+        "arc_cost": null
+      },
+      {
+        "from_trip": "2404643:710871:716805",
+        "to_trip": "2404669:710673:716805",
+        "from_stop": "Smspr1",
+        "to_stop": "Smspr1",
+        "from_stop_name": "Montreal Street Park & Ride",
+        "to_stop_name": "Montreal Street Park & Ride",
+        "distance_km": 0.0,
+        "deadhead_s": 0,
+        "gap_s": 360,
+        "needed_s": 300,
+        "possible": true,
+        "arc_cost": 0.0
+      },
+      {
+        "from_trip": "2404790:714006:717068",
+        "to_trip": "2404834:711339:716663",
+        "from_stop": "S02070",
+        "to_stop": "S00426",
+        "from_stop_name": "St. Lawrence College",
+        "to_stop_name": "Queen's / Kingston General Hospital",
+        "distance_km": 2.524,
+        "deadhead_s": 455,
+        "gap_s": -600,
+        "needed_s": 755,
+        "possible": false,
+        "arc_cost": null
+      },
+      {
+        "from_trip": "2405311:712718:717046",
+        "to_trip": "2405088:708655:716805",
+        "from_stop": "S02036",
+        "to_stop": "S02039",
+        "from_stop_name": "Downtown",
+        "to_stop_name": "Downtown",
+        "distance_km": 0.08,
+        "deadhead_s": 120,
+        "gap_s": 480,
+        "needed_s": 420,
+        "possible": true,
+        "arc_cost": 88.53
+      },
+      {
+        "from_trip": "2405090:714418:717040",
+        "to_trip": "2405626:714048:716908",
+        "from_stop": "S02077",
+        "to_stop": "S00426",
+        "from_stop_name": "Cataraqui Centre",
+        "to_stop_name": "Queen's / Kingston General Hospital",
+        "distance_km": 7.054,
+        "deadhead_s": 1270,
+        "gap_s": -540,
+        "needed_s": 1570,
+        "possible": false,
+        "arc_cost": null
+      },
+      {
+        "from_trip": "2404557:709299:717082",
+        "to_trip": "2405478:714168:717207",
+        "from_stop": "S02079",
+        "to_stop": "S02083",
+        "from_stop_name": "Cataraqui Centre",
+        "to_stop_name": "Cataraqui Centre",
+        "distance_km": 0.03,
+        "deadhead_s": 120,
+        "gap_s": 540,
+        "needed_s": 420,
+        "possible": true,
+        "arc_cost": 87.2
+      },
+      {
+        "from_trip": "2404675:711845:717012",
+        "to_trip": "2404209:711817:716987",
+        "from_stop": "S02036",
+        "to_stop": "S02083",
+        "from_stop_name": "Downtown",
+        "to_stop_name": "Cataraqui Centre",
+        "distance_km": 7.455,
+        "deadhead_s": 1342,
+        "gap_s": -480,
+        "needed_s": 1642,
+        "possible": false,
+        "arc_cost": null
+      },
+      {
+        "from_trip": "2405135:712618:719182",
+        "to_trip": "2404655:707117:717308",
+        "from_stop": "S02037",
+        "to_stop": "S02040",
+        "from_stop_name": "Downtown",
+        "to_stop_name": "Downtown",
+        "distance_km": 0.053,
+        "deadhead_s": 120,
+        "gap_s": 660,
+        "needed_s": 420,
+        "possible": true,
+        "arc_cost": 87.82
+      },
+      {
+        "from_trip": "2404315:712210:717096",
+        "to_trip": "2404699:709476:716759",
+        "from_stop": "Smspr1",
+        "to_stop": "S09227",
+        "from_stop_name": "Montreal Street Park & Ride",
+        "to_stop_name": "King's Crossing North",
+        "distance_km": 2.866,
+        "deadhead_s": 516,
+        "gap_s": -600,
+        "needed_s": 816,
+        "possible": false,
+        "arc_cost": null
+      }
+    ],
+    "geometry": {
+      "sample": 50,
+      "shape_unit_scale_to_km": 0.001,
+      "mean_abs_diff_vs_stops_pct": 13.235,
+      "max_abs_diff_vs_stops_pct": 13.511,
+      "mean_abs_diff_vs_shape_haversine_pct": 1.39,
+      "max_abs_diff_vs_shape_haversine_pct": 1.551,
+      "within_5pct_shape_haversine": true
+    },
+    "frequencies": {
+      "templates": 0,
+      "expanded": 0,
+      "expected": 0
+    },
+    "flow": {
+      "ssp_chains": 79,
+      "ssp_cost": 1905397,
+      "ssp_seconds": 0.4969,
+      "assignment_chains": 79,
+      "assignment_cost": 1905397,
+      "assignment_seconds": 0.0483
+    },
+    "repair": {
+      "policy": "split_first_break",
+      "splits_created": 119,
+      "merges": 107,
+      "effective_splits": 1,
+      "splits_by_rule": {
+        "R4": 1
+      }
+    },
+    "slice": {
+      "trips": 192,
+      "routes": [
+        "501",
+        "7"
+      ],
+      "flow_chains": 13,
+      "flow_repaired_vehicles": 13,
+      "ilp_vehicles": 13,
+      "ilp_bound": 13,
+      "ilp_gap_pct": 0.0,
+      "status": "OPTIMAL",
+      "solve_seconds": 5.177
+    },
+    "utilisation": {
+      "drive_pct": 51.95,
+      "break_pct": 29.72,
+      "gap_pct": 18.33
+    },
+    "robust": {
+      "spares_p95": 2,
+      "spares_mean": 1.15,
+      "broken_chain_pct": 3.022,
+      "n_sim": 200,
+      "seed": 42,
+      "delay_mu": 4.5,
+      "delay_sigma": 0.6,
+      "connections": 1394,
+      "note": "delay model is an assumed lognormal distribution (not calibrated on AVL data)"
+    },
+    "bound": {
+      "vehicles": 91,
+      "lb_concurrency": 58,
+      "lb_entry": 0,
+      "lb_hours": 85,
+      "lb_hours_trips_only": 83,
+      "min_total_drive_hours": 764.27,
+      "lb_cover": 79,
+      "lb": 85,
+      "gap_pct": 7.06,
+      "gap_pct_concurrency_only": 56.9,
+      "unreachable_from_depot": 0,
+      "valid": true,
+      "note": "LB = max(concurrency+entry, ceil(min_R5_R6_drive_s / R5_limit), path_cover)"
+    }
+  }
+}

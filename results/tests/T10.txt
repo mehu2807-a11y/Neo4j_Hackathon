@@ -1,0 +1,3 @@
+T10 PASS Midnight trips (25:10) and calendar exceptions
+25:10:00=90600s, late_in_wk=True, sat_clean=True, holiday_exception_su=True
+(0.02 s)

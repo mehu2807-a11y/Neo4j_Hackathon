@@ -1,0 +1,61 @@
+# FleetKit configuration — MODEL-SPEC.md section 16 defaults.
+# Keys marked "locked" are policy values: the tuner must not change them.
+
+rules:                              # all locked
+  min_layover_s: 300
+  transfer_stop_s: 120
+  max_drive_before_break_s: 16200
+  break_len_s: 2700
+  max_drive_day_s: 32400
+  require_depot_start_end: true
+  require_same_depot: true
+  vehicle_range_km: 400
+  spare_percentile: 95
+
+model:                              # tunable (defaults only in the builder phase)
+  deadhead_speed_kmh: 24
+  time_factor: 1.2
+  max_deadhead_s: 3600
+  km_to_s: 95
+  alpha: 0.72
+  same_route_bonus: 0.12
+  same_stop_bonus: 0.08
+  pair_bucket_min: 15
+  repair_policy: split_first_break  # split_first_break | split_longest | lp_guided
+  flow_solver: network_simplex      # network_simplex | assignment
+  ilp_time_limit_s: 60
+  ilp_trip_cap: 250
+  ilp_slice_routes: 4
+  break_bonus_s: 480
+  cross_peak_bonus_s: 240
+  same_stop_flow_bonus_s: 240
+  depot_saving_weight: 0.52
+  slack_reg_weight: 0.10
+  slack_target_s: 300
+  cluster_lns_rounds: 3
+  polish_work_budget: 1200000
+  optimize_time_budget_s: 16.5
+  use_osrm: false
+
+sim:
+  delay_mu: 4.5                     # calibrated (stated assumption)
+  delay_sigma: 0.6                  # calibrated (stated assumption)
+  n_sim: 200
+  seed: 42                          # locked
+
+cost:                               # stated assumptions, not facts
+  vehicle_year_usd: 300000
+  driver_hour_usd: 35
+  fuel_km_usd: 0.45
+
+electric:                           # scenario inputs
+  range_km: 220
+  charge_min: 60
+  charge_start_fraction: 0.35
+
+scenario:
+  cut_k: 5
+  closed_depot: auto                # "auto" = the depot with the most chains
+
+experiment:
+  determinism_recheck: true

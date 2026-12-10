@@ -1,0 +1,3 @@
+T03 PASS Checker reports 0 violations and catches planted fault
+violations=0, planted_caught=True
+(0.03 s)

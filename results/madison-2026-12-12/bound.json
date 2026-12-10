@@ -1,0 +1,15 @@
+{
+  "vehicles": 84,
+  "lb_concurrency": 46,
+  "lb_entry": 0,
+  "lb_hours": 77,
+  "lb_hours_trips_only": 73,
+  "min_total_drive_hours": 684.24,
+  "lb_cover": 57,
+  "lb": 77,
+  "gap_pct": 9.09,
+  "gap_pct_concurrency_only": 82.61,
+  "unreachable_from_depot": 0,
+  "valid": true,
+  "note": "LB = max(concurrency+entry, ceil(min_R5_R6_drive_s / R5_limit), path_cover)"
+}
