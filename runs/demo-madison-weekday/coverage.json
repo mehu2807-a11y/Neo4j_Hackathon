@@ -12,9 +12,11 @@
     "vehicles_added": 3,
     "coverage_share_after": 0.7806,
     "gain_per_vehicle": 14691.27,
-    "greedy_guarantee": 0.632
+    "method": "density_greedy",
+    "guarantee": null
   },
   "demand_note": "Stop-density proxy (no CSV or GHSL uploaded)",
+  "warnings": [],
   "params": {
     "walk_radius_m": 400,
     "stop_spacing_m": 400,
@@ -38867,9 +38869,9 @@
     }
   ],
   "meta": {
-    "store_path": "runs\\demo-madison-weekday\\_tmp.rl",
+    "store_path": "stores\\madison.rl",
     "service_date": "2026-12-10",
     "demand_spec": null,
-    "feed_path": "data/feeds/madison.zip"
+    "feed_path": "data\\feeds\\madison.zip"
   }
 }

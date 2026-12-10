@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from fleetkit.baseline import compute_baseline_audit
 from fleetkit.bound import lower_bound
 from fleetkit.check import check_plan
 from fleetkit.config import config_hash, locked_rule_diffs
@@ -65,7 +66,7 @@ def run_single_date(
     repair_s = time.perf_counter() - t_rep
 
     plan = make_plan_dict(ctx, P, rep, run_id=rid, scenario="fleet_min")
-    chk = check_plan(plan)
+    chk = check_plan(plan, expected_rules=cfg.get("rules"))
 
     # Full-day uncapped path cover bound
     arcs_uncapped = build_arcs(ctx, max_wait_s=10**9)
@@ -163,6 +164,12 @@ def run_single_date(
         "bound": bound,
     }
 
+    baseline_res = compute_baseline_audit(ctx, P, cfg)
+    run_warnings: list[str] = []
+    run_warnings.extend(bound.get("warnings") or [])
+    if sl.warning:
+        run_warnings.append(sl.warning)
+    run_warnings.extend(cov_bundle.get("warnings") or [])
     metrics = build_metrics(
         run_id=rid,
         feed_name=loaded["feed"]["id"],
@@ -188,6 +195,8 @@ def run_single_date(
         evidence=evidence,
         coverage_res=cov_bundle["coverage"],
         routes_res=cov_bundle["routes"],
+        baseline_res=baseline_res,
+        warnings_list=run_warnings,
     )
 
     if persist_to_store:

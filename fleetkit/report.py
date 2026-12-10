@@ -110,17 +110,44 @@ def report_markdown(m: dict[str, Any]) -> str:
     L.append("")
     L.append(
         f"**Result: {m['chains']} vehicles. Lower bound {m['vehicles_lb']}. "
-        f"Within {m['gap_pct']}% of the lower bound under the stated rules (band {m['band']}).**"
+        f"Within {m['gap_pct']}% of the lower bound under the stated rules (internal diagnostic band {m['band']}).**"
     )
     L.append("")
+    base = m.get("baseline") or {}
+    op_v = base.get("operator_vehicles")
+    greedy_v = base.get("greedy_baseline_vehicles")
+    L.append("## Honest Baseline Comparison")
+    L.append("")
+    L.append("| Method | Vehicles | Notes |")
+    L.append("| --- | ---: | --- |")
+    L.append(f"| Proven lower bound (M4) | {m.get('vehicles_lb')} | Mathematical floor (concurrency + R5/R6/R3/transfer MCF + cover) |")
+    L.append(f"| FleetKit optimized fleet (M1) | **{m.get('chains')}** | Legal R1-R8 schedule across all trips |")
+    if op_v is not None:
+        L.append(
+            f"| Operator chained blocks (`operator_vehicles`) | {op_v} | Chaining {base.get('blocks', m.get('vehicles_block_id'))} published run groups (`block_id`) under same rules |"
+        )
+    if greedy_v is not None:
+        L.append(f"| Simple greedy R4 pack | {greedy_v} | Chronological first-fit greedy baseline |")
+    L.append("")
+    blocks_cnt = base.get("blocks", m.get("vehicles_block_id"))
+    if op_v is not None and blocks_cnt is not None:
+        if int(m.get("chains", 0)) > int(blocks_cnt):
+            L.append(
+                f"Note on published `block_id` count (`{blocks_cnt}`) vs FleetKit fleet (`{m.get('chains')}`): "
+                f"the raw GTFS `block_id` run groups omit mid-shift breaks, 9h daily driving caps, and depot deadheads; "
+                f"chaining those published groups legally under R1–R8 requires **`{op_v}` vehicles**, "
+                f"versus **`{m.get('chains')}`** for FleetKit."
+            )
+            L.append("")
     L.append("## Primary Metrics (spec §12.2)")
     L.append("")
     L.append("| ID | Metric | Value |")
     L.append("| --- | --- | ---: |")
     metric_rows = [
         ("M1", "Vehicles (chains)", m.get("chains")),
-        ("M2", "Operator baseline (distinct block_id)", "n/a (no operator baseline)" if no_base else m.get("vehicles_block_id")),
-        ("M3", "Vehicles saved vs baseline", "n/a (no operator baseline)" if no_base else m.get("vehicles_saved")),
+        ("M2", "Published run groups (distinct block_id)", "n/a (no published block_id)" if no_base else m.get("vehicles_block_id")),
+        ("M2b", "Operator vehicles (published blocks chained)", "n/a (no published block_id)" if op_v is None else op_v),
+        ("M3", "Vehicles saved vs chained operator baseline", "n/a (no published block_id)" if m.get("vehicles_saved") is None else m.get("vehicles_saved")),
         ("M4", "Lower bound", m.get("vehicles_lb")),
         ("M5", "Gap % vs lower bound", _fmt(m.get("gap_pct"), "%")),
         ("M6", "Deadhead km", m.get("deadhead_km")),
@@ -136,7 +163,7 @@ def report_markdown(m: dict[str, Any]) -> str:
         ("M16", "Determinism (hash stable)", m.get("deterministic")),
         ("M17", "Exact-slice ILP gap %", _fmt(m.get("ilp_gap_pct"), "%")),
         ("M18", "Rule price stability", "verified by T14 (3 identical runs)"),
-        ("J", "Objective score_v1", m.get("objective_J")),
+        ("J", "Internal tuning objective (score_v1)", m.get("objective_J")),
         ("", "Trips active / expanded / covered", f"{m.get('trips_total')} / {m.get('trips_expanded')} / {m.get('trips_covered')}"),
         ("", "In-service km", m.get("in_service_km")),
         ("", "Broken chains % under delay", _fmt(m.get("broken_chain_pct"), "%")),
@@ -158,7 +185,7 @@ def report_markdown(m: dict[str, Any]) -> str:
 
     L.append("## Rule Price Table (§8.3, F12)")
     L.append("")
-    L.append("| Rule | Vehicles without rule | Cost (vehicles) | USD per year (stated assumption) |")
+    L.append("| Rule | Vehicles without rule | Cost (vehicles) | USD/year (illustrative, using configurable assumptions) |")
     L.append("| --- | ---: | ---: | ---: |")
     for p in prices:
         L.append(
@@ -167,7 +194,7 @@ def report_markdown(m: dict[str, Any]) -> str:
     L.append("")
     for p in prices:
         L.append(
-            f"- **{p['rule']}** costs **{p['cost_vehicles']} vehicles**, about **{p['cost_usd_per_year'] / 1e6:.2f}M USD/year**."
+            f"- **{p['rule']}** costs **{p['cost_vehicles']} vehicles**, about **{p['cost_usd_per_year'] / 1e6:.2f}M USD/year** (illustrative, using configurable assumptions)."
         )
     L.append("")
 
@@ -198,9 +225,10 @@ def report_markdown(m: dict[str, Any]) -> str:
         f"{rep.get('effective_splits')} splits remaining; by rule: `{rep.get('splits_by_rule')}`."
     )
     L.append(
-        f"- **Geometry check (50 trips)**: shape vs stop haversine mean `{geo.get('mean_abs_diff_vs_stops_pct')}%` "
+        f"- **Geometry check ({geo.get('sample', 50)} trips)**: shape vs stop haversine mean `{geo.get('mean_abs_diff_vs_stops_pct')}%` "
         f"(max `{geo.get('max_abs_diff_vs_stops_pct')}%`); shape_dist vs shape haversine mean "
-        f"`{geo.get('mean_abs_diff_vs_shape_haversine_pct')}%`."
+        f"`{geo.get('mean_abs_diff_vs_shape_haversine_pct')}%` (max `{geo.get('max_abs_diff_vs_shape_haversine_pct')}%`, "
+        f"within 10% tolerance=`{geo.get('within_10pct_shape_haversine')}`)."
     )
     L.append(
         f"- **Frequencies**: {freq.get('templates', 0)} templates -> {freq.get('expanded', 0)} expanded trips "
@@ -260,42 +288,50 @@ def report_markdown(m: dict[str, Any]) -> str:
             L.append(
                 f"- **Suggested corridors**: `{rts.get('chosen', 0)}` chosen from `{rts.get('candidates', 0)}` candidates "
                 f"(+{rts.get('vehicles_added', 0)} vehicles), reaching `{round(float(rts.get('coverage_share_after', 0.0)) * 100.0, 1)}%` "
-                f"total coverage (`gain_per_vehicle={rts.get('gain_per_vehicle', 0.0)}`). "
-                "Corridors achieve at least 63 percent of the optimum, by the greedy guarantee for submodular coverage."
+                f"total coverage (`gain_per_vehicle={rts.get('gain_per_vehicle', 0.0)}`, selection method `{rts.get('method', 'density_greedy')}` — "
+                "no worst-case approximation guarantee claimed under knapsack vehicle budgets)."
             )
         L.append("")
 
     lb_dec = m.get("loss_breakdown") or {}
     ev_mat = m.get("evaluation_matrix") or {}
-    if lb_dec or ev_mat:
-        L.append("## Loss Function Decomposition & Evaluation Matrix")
+    L.append("## Internal Tuning Diagnostics & Operational Matrix")
+    L.append("")
+    if lb_dec:
+        L.append(
+            f"- **Internal tuning diagnostic `score_v1` J = {lb_dec.get('total_J', m.get('objective_J'))}** "
+            "(used only to rank solver configs internally, not external validation): "
+            f"fleet_gap=`{lb_dec.get('fleet_term', 0.0)}`, deadhead=`{lb_dec.get('deadhead_term', 0.0)}`, "
+            f"robustness=`{lb_dec.get('robustness_term', 0.0)}`, time=`{lb_dec.get('time_term', 0.0)}`, "
+            f"gate_penalty=`{lb_dec.get('gate_penalty', 0.0)}`."
+        )
+    if ev_mat:
+        L.append(
+            f"- **Capacity & Balance**: mean `{ev_mat.get('mean_chain_drive_hours')} h/chain` "
+            f"(IQR `{ev_mat.get('drive_hours_iqr')} h`), driving cap use `{ev_mat.get('driving_cap_use_pct')}%`."
+        )
+        L.append(
+            f"- **Cost & CO2 (illustrative, using configurable assumptions)**: operating `{int(ev_mat.get('annual_operating_usd', 0)):,} USD/yr` "
+            f"(vehicle diff vs chained operator baseline `{int(ev_mat.get('annual_vehicle_savings_usd', 0)):,} USD/yr`), "
+            f"CO2 proxy `{ev_mat.get('co2_proxy_kg_day')} kg/day`."
+        )
+    run_warns = m.get("warnings") or []
+    if run_warns:
         L.append("")
-        if lb_dec:
-            L.append(
-                f"- **`score_v1` J = {lb_dec.get('total_J', m.get('objective_J'))}**: "
-                f"fleet_gap=`{lb_dec.get('fleet_term', 0.0)}`, deadhead=`{lb_dec.get('deadhead_term', 0.0)}`, "
-                f"robustness=`{lb_dec.get('robustness_term', 0.0)}`, time=`{lb_dec.get('time_term', 0.0)}`, "
-                f"gate_penalty=`{lb_dec.get('gate_penalty', 0.0)}`."
-            )
-        if ev_mat:
-            L.append(
-                f"- **Capacity & Balance**: mean `{ev_mat.get('mean_chain_drive_hours')} h/chain` "
-                f"(IQR `{ev_mat.get('drive_hours_iqr')} h`), capacity utilisation `{ev_mat.get('capacity_utilisation_pct')}%`."
-            )
-            L.append(
-                f"- **Cost & CO2 Assumptions**: operating `{int(ev_mat.get('annual_operating_usd', 0)):,} USD/yr` "
-                f"(vehicle savings vs baseline `{int(ev_mat.get('annual_vehicle_savings_usd', 0)):,} USD/yr`), "
-                f"CO2 proxy `{ev_mat.get('co2_proxy_kg_day')} kg/day`."
-            )
+        L.append("## Pipeline Warnings")
         L.append("")
+        for w in run_warns:
+            L.append(f"- `{w}`")
+    L.append("")
 
     L.append("## Limit Statement")
     L.append("")
     L.append(
         f"This plan uses **{m['chains']} vehicles** and is **within {m['gap_pct']}% of the lower bound "
         f"({m['vehicles_lb']}) under the stated rules**. It is not claimed to be optimal. "
-        f"Cost inputs (300,000 USD/vehicle-year, 35 USD/driver-hour, 0.45 USD/km fuel) and the lognormal delay "
-        f"parameters (mu={rob.get('delay_mu')}, sigma={rob.get('delay_sigma')}) are stated assumptions."
+        f"Dollar estimates are illustrative, using configurable assumptions (300,000 USD/vehicle-year, 35 USD/driver-hour, "
+        f"0.45 USD/km fuel unless customized) and lognormal delay parameters "
+        f"(mu={rob.get('delay_mu')}, sigma={rob.get('delay_sigma')})."
     )
     L.append("")
     return "\n".join(L)

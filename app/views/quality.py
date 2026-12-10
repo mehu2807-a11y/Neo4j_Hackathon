@@ -130,13 +130,19 @@ def render_quality_tab(bundle: dict[str, Any] | None) -> None:
     q3.metric("ILP slice gap (%)", f"{float(m.get('ilp_gap_pct', 0.0)):.2f}%")
     q4.metric("Broken chains under delay (%)", f"{float(m.get('broken_chain_pct', 0.0)):.2f}%")
 
+    run_warns = m.get("warnings") or []
+    if run_warns:
+        st.warning("Pipeline warnings logged during this run:")
+        for w in run_warns:
+            st.caption(f"- {w}")
+
     checks_df = pd.DataFrame(
         [
             {"Check": "Hard-rule violations (R1–R9)", "Measured": f"{viol} violations", "Target": "0", "Verdict": "PASS" if viol == 0 else "FAIL"},
             {"Check": "Timetable coverage", "Measured": f"{cov_pct:.2f}% ({m['trips_covered']}/{tot_tr} trips)", "Target": "100.0%", "Verdict": "PASS" if uncov == 0 else "FAIL"},
             {"Check": "Duplicated trips", "Measured": f"{int(m.get('duplicated_trips', 0))}", "Target": "0", "Verdict": "PASS" if int(m.get("duplicated_trips", 0)) == 0 else "FAIL"},
             {"Check": "Determinism across runs", "Measured": f"{m.get('deterministic')}", "Target": "True", "Verdict": "PASS" if m.get("deterministic") else "FAIL"},
-            {"Check": "Model grade band (§12.4)", "Measured": f"Band {m.get('band')} (J={m.get('objective_J')})", "Target": "A / B / C", "Verdict": "PASS" if m.get("band") != "Fail" else "Check gap"},
+            {"Check": "Internal diagnostic band (§12.4)", "Measured": f"Band {m.get('band')} (J={m.get('objective_J')})", "Target": "Internal tuning metric", "Verdict": "PASS" if m.get("band") != "Fail" else "Check gap"},
         ]
     )
     st.subheader("Verification checklist")
@@ -176,7 +182,7 @@ def render_quality_tab(bundle: dict[str, Any] | None) -> None:
         l_col, e_col = st.columns(2)
         with l_col:
             if loss_dec:
-                st.subheader(f"Loss breakdown (score_v1 J = {loss_dec.get('total_J', m.get('objective_J'))})")
+                st.subheader(f"Internal tuning diagnostic loss (score_v1 J = {loss_dec.get('total_J', m.get('objective_J'))})")
                 loss_rows = [
                     {"Term": "Fleet gap (weight 40)", "Contribution": float(loss_dec.get("fleet_term", 0.0))},
                     {"Term": "Deadhead ratio (weight 10)", "Contribution": float(loss_dec.get("deadhead_term", 0.0))},
@@ -201,10 +207,10 @@ def render_quality_tab(bundle: dict[str, Any] | None) -> None:
                 e_df = pd.DataFrame(
                     [
                         {"Metric": "Mean / Median shift (hours)", "Value": f"{ev_mat.get('mean_chain_drive_hours')} h / {ev_mat.get('median_chain_drive_hours')} h (IQR {ev_mat.get('drive_hours_iqr')} h)"},
-                        {"Metric": "Daily R5 capacity utilisation (%)", "Value": f"{ev_mat.get('capacity_utilisation_pct')}%"},
-                        {"Metric": "Annual operating cost (USD/yr — assumption)", "Value": f"${int(ev_mat.get('annual_operating_usd', 0)):,} (fleet ${int(ev_mat.get('annual_vehicle_usd', 0)):,})"},
-                        {"Metric": "Driver & fuel breakdown (USD/yr)", "Value": f"Driver ${int(ev_mat.get('annual_driver_usd', 0)):,} / Fuel ${int(ev_mat.get('annual_fuel_usd', 0)):,}"},
-                        {"Metric": "Annual vehicle savings vs baseline (USD/yr)", "Value": f"${int(ev_mat.get('annual_vehicle_savings_usd', 0)):,}"},
+                        {"Metric": "Daily R5 driving cap use (%)", "Value": f"{ev_mat.get('driving_cap_use_pct')}%"},
+                        {"Metric": "Annual operating cost (USD/yr — illustrative, assumption)", "Value": f"${int(ev_mat.get('annual_operating_usd', 0)):,} (fleet ${int(ev_mat.get('annual_vehicle_usd', 0)):,})"},
+                        {"Metric": "Driver & fuel breakdown (USD/yr — illustrative, assumption)", "Value": f"Driver ${int(ev_mat.get('annual_driver_usd', 0)):,} / Fuel ${int(ev_mat.get('annual_fuel_usd', 0)):,}"},
+                        {"Metric": "Vehicle cost diff vs chained operator (USD/yr — illustrative)", "Value": f"${int(ev_mat.get('annual_vehicle_savings_usd', 0)):,}"},
                         {"Metric": "CO2 proxy (kg/day — 1.15 kg/km)", "Value": f"{ev_mat.get('co2_proxy_kg_day')} kg/day ({ev_mat.get('total_km_day')} total km)"},
                     ]
                 )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import os
 import time
@@ -15,6 +16,8 @@ from fleetkit.flow import chains_from_matching, solve_min_cost_flow
 from fleetkit.model import NetworkContext, build_arcs, build_context
 from fleetkit.repair import BuiltChain, RepairResult, params_from_cfg, repair_all, try_build
 
+_LOGGER = logging.getLogger(__name__)
+
 
 @dataclass
 class SliceResult:
@@ -27,6 +30,7 @@ class SliceResult:
     ilp_gap_pct: float
     status: str
     solve_seconds: float
+    warning: str | None = None
 
 
 def select_slice_indices(ctx: NetworkContext, trip_cap: int, max_routes: int = 4) -> tuple[list[int], list[str]]:
@@ -96,6 +100,7 @@ def exact_ilp_slice(
     local_chains = [[idx[x] for x in ch] for ch in chains_sub]
     P = params_from_cfg(cfg)
     rep = repair_all(ctx, P, local_chains, policy=str(cfg["model"]["repair_policy"]))
+    slice_warning: str | None = None
     try:
         from fleetkit.optimize import optimize_chains
 
@@ -122,8 +127,9 @@ def exact_ilp_slice(
                 splits_created=rep_sub.splits_created,
                 merges_done=rep_sub.merges_done,
             )
-    except Exception:
-        pass
+    except Exception as exc:
+        slice_warning = f"ILP slice pre-warm optimize failed (used base repaired slice): {exc}"
+        _LOGGER.warning(slice_warning)
     if warm_segments is not None:
         idx_set = set(idx)
         slice_warm = [seg for seg in warm_segments if all(gi in idx_set for gi in seg.ids)]
@@ -348,4 +354,5 @@ def exact_ilp_slice(
         ilp_gap_pct=gap_pct,
         status=status_name,
         solve_seconds=elapsed,
+        warning=slice_warning,
     )

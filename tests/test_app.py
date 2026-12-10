@@ -28,9 +28,10 @@ def test_app_demo_mode_multi_tabs_and_metrics(monkeypatch):
     at.run()
 
     assert not at.exception, f"Unexpected exceptions: {[e.value for e in at.exception]}"
-    assert len(at.tabs) == 8
+    assert len(at.tabs) == 9
     assert [t.label for t in at.tabs] == [
         "Result",
+        "Baseline audit",
         "Plan",
         "Duty sheet",
         "Rules",
@@ -67,7 +68,7 @@ def test_app_demo_mode_multi_tabs_and_metrics(monkeypatch):
 
     # Tab 6: Coverage and new routes (honesty notice + proxy warning when proxy)
     warning_texts = "\n".join(w.value for w in at.warning)
-    assert "at least 63 percent of the optimum, by the greedy guarantee for submodular coverage" in warning_texts
+    assert "no global optimality guarantee under budget constraints" in warning_texts
     assert "Headway is a choice" in warning_texts
     error_texts = "\n".join(e.value for e in at.error)
     assert "Demand is a proxy" in error_texts

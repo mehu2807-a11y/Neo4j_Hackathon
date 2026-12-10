@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import bisect
 import json
+import logging
 import math
 import sys
 from pathlib import Path
 from typing import Any
 
 _EARTH_R_KM = 6371.0088
+_LOGGER = logging.getLogger(__name__)
 
 
 def _hav_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -54,6 +56,7 @@ def _min_drive_hours_bound(
     depots: list[dict[str, Any]],
     params: dict[str, Any],
     base_lb: int,
+    warnings_out: list[str] | None = None,
 ) -> tuple[int, int, float]:
     """Tight valid R5+R6+R2 driving-hours lower bound via min-cost flow over exact R6 arcs."""
     max_day = int(params.get("max_drive_day_s", 32400))
@@ -66,11 +69,19 @@ def _min_drive_hours_bound(
     n = len(trips)
     # Guard runtime for ultra-large feeds (e.g. T13 5,112 trips)
     if n > 2500:
+        msg = f"bound: n={n} > 2500 skipped O(n^2) MCF deadhead tightening; using trip-only hours bound."
+        _LOGGER.info(msg)
+        if warnings_out is not None:
+            warnings_out.append(msg)
         return lb_trips_only, lb_trips_only, round(total_trip_s / 3600.0, 2)
 
     try:
         from ortools.graph.python import min_cost_flow  # type: ignore
-    except Exception:
+    except Exception as exc:
+        msg = f"bound: OR-Tools min_cost_flow unavailable ({exc}); using trip-only hours bound."
+        _LOGGER.warning(msg)
+        if warnings_out is not None:
+            warnings_out.append(msg)
         return lb_trips_only, lb_trips_only, round(total_trip_s / 3600.0, 2)
 
     tf = float(params.get("time_factor", 1.2))
@@ -291,9 +302,12 @@ def lower_bound(plan: dict[str, Any], lb_cover: int = 0) -> dict[str, Any]:
                 unreachable += 1
     lb_entry = 1 if unreachable > 0 else 0
 
+    bound_warnings: list[str] = []
     # Valid R5 driving-hours floor: trip duration + unavoidable depot/inter-trip deadhead under R6 & R5
     base_lb = max(conc + lb_entry, int(lb_cover))
-    lb_hours_trips, lb_hours, min_total_drive_h = _min_drive_hours_bound(trips, depots, params, base_lb)
+    lb_hours_trips, lb_hours, min_total_drive_h = _min_drive_hours_bound(
+        trips, depots, params, base_lb, warnings_out=bound_warnings
+    )
 
     lb = max(base_lb, lb_hours)
     v = len(plan["chains"])
@@ -313,6 +327,7 @@ def lower_bound(plan: dict[str, Any], lb_cover: int = 0) -> dict[str, Any]:
         "gap_pct_concurrency_only": gap_conc_pct,
         "unreachable_from_depot": unreachable,
         "valid": v >= lb,
+        "warnings": bound_warnings,
         "note": "LB = max(concurrency+entry, ceil(min_R5_R6_drive_s / R5_limit), path_cover)",
     }
 

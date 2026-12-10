@@ -125,23 +125,24 @@ def render_rules_tab(bundle: dict[str, Any] | None) -> None:
                 "Vehicles with rule (vehicles)": int(bundle["metrics"]["chains"]),
                 "Vehicles without rule (vehicles)": int(p["vehicles_without_rule"]),
                 "Cost in vehicles (vehicles)": int(p["cost_vehicles"]),
-                "Cost per year (USD/yr — assumption)": int(p["cost_usd_per_year"]),
+                "Cost (USD/yr — illustrative, configurable assumption)": int(p["cost_usd_per_year"]),
             }
         )
     df = pd.DataFrame(rows)
     st.subheader("Rule pricing breakdown (one rule relaxed at a time)")
+    st.caption("All USD estimates are illustrative, using configurable assumptions ($300,000/veh-yr default unless changed under Depots & cost assumptions).")
     st.dataframe(df, width="stretch", hide_index=True)
 
     c_chart = px.bar(
         df,
         x="Rule ID",
-        y="Cost per year (USD/yr — assumption)",
+        y="Cost (USD/yr — illustrative, configurable assumption)",
         text="Cost in vehicles (vehicles)",
         color="Rule ID",
-        title="Annual cost per operating rule (USD/year and vehicle count)",
+        title="Annual cost per operating rule (USD/year illustrative & vehicle count)",
         labels={
             "Rule ID": "Operating rule",
-            "Cost per year (USD/yr — assumption)": "Annual cost (USD/yr)",
+            "Cost (USD/yr — illustrative, configurable assumption)": "Annual cost (USD/yr, illustrative)",
         },
     )
     c_chart.update_traces(texttemplate="%{text} veh", textposition="outside")

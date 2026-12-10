@@ -27,41 +27,64 @@ def render_result_tab(
         return
 
     m = bundle["metrics"]
+    base_info = m.get("baseline") or {}
     v = int(m["chains"])
     lb = int(m["vehicles_lb"])
     gap = float(m["gap_pct"])
-    baseline = m.get("vehicles_block_id")
+    published_groups = base_info.get("blocks", m.get("vehicles_block_id"))
+    op_v = base_info.get("operator_vehicles")
+    greedy_v = base_info.get("greedy_baseline_vehicles")
     dh_pct = float(m["deadhead_ratio"]) * 100.0
     spares = int(m["spares_p95"])
 
     k1, k2, k3, k4, k5, k6 = st.columns(6)
     k1.metric("Vehicles (count)", f"{v}")
     k2.metric(
-        "Operator baseline (vehicles)",
-        f"{baseline}" if baseline is not None else "n/a",
-        delta=(f"{v - int(baseline):+d} vs baseline" if baseline is not None else None),
-        delta_color="inverse" if baseline is not None else "off",
+        "Operator chained baseline (vehicles)",
+        f"{op_v}" if op_v is not None else "n/a",
+        delta=(f"{v - int(op_v):+d} vs chained blocks" if op_v is not None else None),
+        delta_color="inverse" if op_v is not None else "off",
     )
     k3.metric("Lower bound (vehicles)", f"{lb}")
     k4.metric("Gap (%)", f"{gap:.2f}%")
     k5.metric("Deadhead ratio (%)", f"{dh_pct:.2f}%")
     k6.metric("Spares at p95 (vehicles)", f"{spares}")
 
-    if baseline is not None:
-        diff = int(baseline) - v
+    if op_v is not None:
+        diff = int(op_v) - v
         word = "fewer" if diff >= 0 else "more"
         summary = (
             f"**{v} vehicles** run this timetable ({m.get('feed')} on {m.get('service_date')}), "
-            f"**{abs(diff)} {word}** than the published plan ({baseline}), within "
-            f"**{max(0, v - lb)} vehicles** ({gap:.1f}%) of the proven bound ({lb})."
+            f"**{abs(diff)} {word}** than the **{op_v}-vehicle** chained operator baseline "
+            f"(computed by chaining {published_groups} published run groups under identical R1-R9 rules), "
+            f"within **{max(0, v - lb)} vehicles** ({gap:.1f}%) of the proven lower bound ({lb})."
         )
     else:
         summary = (
             f"**{v} vehicles** run this timetable ({m.get('feed')} on {m.get('service_date')}; "
-            f"no block_id baseline in feed), within **{max(0, v - lb)} vehicles** ({gap:.1f}%) "
+            f"no published block_id groups in feed), within **{max(0, v - lb)} vehicles** ({gap:.1f}%) "
             f"of the proven bound ({lb})."
         )
     st.markdown(summary)
+
+    # Plain baseline table (zero charts on Result tab)
+    import pandas as _pd
+
+    base_rows = [
+        {"Method": "Proven lower bound", "Vehicles (count)": lb, "Note": "Mathematical floor under active constraints"},
+        {"Method": "FleetKit fleet minimum", "Vehicles (count)": v, "Note": "Legal R1-R8 solution across all trips"},
+    ]
+    if op_v is not None:
+        base_rows.append(
+            {
+                "Method": "Operator vehicles (chained block_id)",
+                "Vehicles (count)": int(op_v),
+                "Note": f"Chained {published_groups} published run groups under same rules (not raw group count)",
+            }
+        )
+    if greedy_v is not None:
+        base_rows.append({"Method": "Simple greedy baseline", "Vehicles (count)": int(greedy_v), "Note": "Chronological first-fit R4 pack"})
+    st.dataframe(_pd.DataFrame(base_rows), width="stretch", hide_index=True)
 
     # Two download buttons (zero charts on this tab)
     import json
@@ -91,9 +114,18 @@ def render_result_tab(
     solve_s = m.get("solve_s", "-")
     ev_mat = m.get("evaluation_matrix") or {}
     sav_usd = ev_mat.get("annual_vehicle_savings_usd")
-    sav_str = f" | Est. fleet savings: **USD {int(sav_usd):,}/yr** (assumption)" if sav_usd is not None and sav_usd > 0 else ""
+    cost_meta = ((bundle.get("meta") or {}).get("cfg") or {}).get("cost") or {}
+    vy = int(cost_meta.get("vehicle_year_usd", 300000))
+    dh_r = float(cost_meta.get("driver_hour_usd", 35.0))
+    fl_r = float(cost_meta.get("fuel_km_usd", 0.45))
+    sav_str = (
+        f" | Diff vs chained operator: **USD {int(sav_usd):,}/yr** "
+        f"(illustrative, using configurable assumptions: ${vy:,}/veh-yr, ${dh_r:.0f}/driver-hr, ${fl_r:.2f}/km)"
+        if sav_usd is not None and sav_usd != 0
+        else ""
+    )
     st.caption(
-        f"Run ID: `{bundle['run_id']}` | Grade Band: **{band}** (`score_v1 J = {obj_j}`) | "
+        f"Run ID: `{bundle['run_id']}` | Internal diagnostic Band: **{band}** (`score_v1 J = {obj_j}`, internal only) | "
         f"Solve time: `{solve_s} s` | Legality: **{legality_txt}** | Plan hash: `{str(m.get('plan_hash', ''))[:16]}`{sav_str}"
     )
 

@@ -2,15 +2,25 @@
 
 Feed `kingston`, service date `2026-12-10` (weekday). Config `sha256:d236577854bb…`, plan `sha256:3032b604912f…`.
 
-**Result: 91 vehicles. Lower bound 85. Within 7.06% of the lower bound under the stated rules (band B).**
+**Result: 91 vehicles. Lower bound 85. Within 7.06% of the lower bound under the stated rules (internal diagnostic band B).**
+
+## Honest Baseline Comparison
+
+| Method | Vehicles | Notes |
+| --- | ---: | --- |
+| Proven lower bound (M4) | 85 | Mathematical floor (concurrency + R5/R6/R3/transfer MCF + cover) |
+| FleetKit optimized fleet (M1) | **91** | Legal R1-R8 schedule across all trips |
+| Operator chained blocks (`operator_vehicles`) | 178 | Chaining 103 published run groups (`block_id`) under same rules |
+| Simple greedy R4 pack | 164 | Chronological first-fit greedy baseline |
 
 ## Primary Metrics (spec §12.2)
 
 | ID | Metric | Value |
 | --- | --- | ---: |
 | M1 | Vehicles (chains) | 91 |
-| M2 | Operator baseline (distinct block_id) | 103 |
-| M3 | Vehicles saved vs baseline | 12 |
+| M2 | Published run groups (distinct block_id) | 103 |
+| M2b | Operator vehicles (published blocks chained) | 178 |
+| M3 | Vehicles saved vs chained operator baseline | 87 |
 | M4 | Lower bound | 85 |
 | M5 | Gap % vs lower bound | 7.06% |
 | M6 | Deadhead km | 781.1 |
@@ -20,13 +30,13 @@ Feed `kingston`, service date `2026-12-10` (weekday). Config `sha256:d236577854b
 | M10 | Coverage (uncovered trips) | 0 |
 | M11 | Drive balance (stdev/mean) | 0.037 |
 | M12 | Spares p95 (under delay) | 2 |
-| M13 | Solve time (s) | 19.37 |
-| M14 | Graph build time (s) | 0.06 |
-| M15 | Peak memory (MB) | 709.6 |
+| M13 | Solve time (s) | 39.4 |
+| M14 | Graph build time (s) | 0.11 |
+| M15 | Peak memory (MB) | 663.2 |
 | M16 | Determinism (hash stable) | true |
 | M17 | Exact-slice ILP gap % | 0% |
 | M18 | Rule price stability | verified by T14 (3 identical runs) |
-| J | Objective score_v1 | 3.442 |
+| J | Internal tuning objective (score_v1) | 5.476 |
 |  | Trips active / expanded / covered | 1485 / 1485 / 1485 |
 |  | In-service km | 17646.1 |
 |  | Broken chains % under delay | 3.022% |
@@ -41,19 +51,19 @@ Feed `kingston`, service date `2026-12-10` (weekday). Config `sha256:d236577854b
 
 ## Rule Price Table (§8.3, F12)
 
-| Rule | Vehicles without rule | Cost (vehicles) | USD per year (stated assumption) |
+| Rule | Vehicles without rule | Cost (vehicles) | USD/year (illustrative, using configurable assumptions) |
 | --- | ---: | ---: | ---: |
-| R2 | 91 | 0 | 0 |
-| R3 | 91 | 0 | 0 |
-| R5 | 91 | 0 | 0 |
+| R2 | 90 | 1 | 300,000 |
+| R3 | 90 | 1 | 300,000 |
+| R5 | 87 | 4 | 1,200,000 |
 | R7 | 91 | 0 | 0 |
 | R8 | 91 | 0 | 0 |
 
-- **R2** costs **0 vehicles**, about **0.00M USD/year**.
-- **R3** costs **0 vehicles**, about **0.00M USD/year**.
-- **R5** costs **0 vehicles**, about **0.00M USD/year**.
-- **R7** costs **0 vehicles**, about **0.00M USD/year**.
-- **R8** costs **0 vehicles**, about **0.00M USD/year**.
+- **R2** costs **1 vehicles**, about **0.30M USD/year** (illustrative, using configurable assumptions).
+- **R3** costs **1 vehicles**, about **0.30M USD/year** (illustrative, using configurable assumptions).
+- **R5** costs **4 vehicles**, about **1.20M USD/year** (illustrative, using configurable assumptions).
+- **R7** costs **0 vehicles**, about **0.00M USD/year** (illustrative, using configurable assumptions).
+- **R8** costs **0 vehicles**, about **0.00M USD/year** (illustrative, using configurable assumptions).
 
 ## Deadhead Model Evidence: 20 Hand-Checkable Pairs (§9.2, P2)
 
@@ -82,12 +92,12 @@ Feed `kingston`, service date `2026-12-10` (weekday). Config `sha256:d236577854b
 
 ## Graph, Solvers, Geometry & Exact ILP Slice
 
-- **Compatibility arcs**: 1485 trips, 440160 pairs examined, 408294 arcs kept in 0.0553s.
-- **Flow cross-check (T05)**: `network_simplex`=79 (0.4969s), `assignment`=79 (0.0483s), agree=True.
+- **Compatibility arcs**: 1485 trips, 440160 pairs examined, 408294 arcs kept in 0.1041s.
+- **Flow cross-check (T05)**: `network_simplex`=79 (1.019s), `assignment`=79 (0.096s), agree=True.
 - **Repair (`split_first_break`)**: 119 splits created, 107 merges/eliminations, 1 splits remaining; by rule: `{'R4': 1}`.
-- **Geometry check (50 trips)**: shape vs stop haversine mean `13.235%` (max `13.511%`); shape_dist vs shape haversine mean `1.39%`.
+- **Geometry check (50 trips)**: shape vs stop haversine mean `13.235%` (max `13.511%`); shape_dist vs shape haversine mean `1.39%` (max `1.551%`, within 10% tolerance=`True`).
 - **Frequencies**: 0 templates -> 0 expanded trips (expected 0).
-- **Exact OR-Tools CP-SAT slice (F11 / T06)**: 192 trips (routes `['501', '7']`), status `OPTIMAL`, repaired=13, ilp_vehicles=13, ilp_bound=13, gap=0.0% (5.177s).
+- **Exact OR-Tools CP-SAT slice (F11 / T06)**: 192 trips (routes `['501', '7']`), status `OPTIMAL`, repaired=13, ilp_vehicles=13, ilp_bound=13, gap=0.0% (8.638s).
 
 ## Utilisation & Robustness (F13, F17)
 
@@ -103,14 +113,14 @@ Feed `kingston`, service date `2026-12-10` (weekday). Config `sha256:d236577854b
 ## Coverage & New Corridor Screening
 
 - **Served share before**: `81.0%` within `400 m` (source: `proxy`).
-- **Suggested corridors**: `1` chosen from `27` candidates (+3 vehicles), reaching `82.4%` total coverage (`gain_per_vehicle=16382.53`). Corridors achieve at least 63 percent of the optimum, by the greedy guarantee for submodular coverage.
+- **Suggested corridors**: `1` chosen from `27` candidates (+3 vehicles), reaching `82.4%` total coverage (`gain_per_vehicle=16382.53`, selection method `density_greedy` — no worst-case approximation guarantee claimed under knapsack vehicle budgets).
 
-## Loss Function Decomposition & Evaluation Matrix
+## Internal Tuning Diagnostics & Operational Matrix
 
-- **`score_v1` J = 3.442**: fleet_gap=`2.824`, deadhead=`0.443`, robustness=`0.176`, time=`0.0`, gate_penalty=`0.0`.
-- **Capacity & Balance**: mean `8.66 h/chain` (IQR `0.37 h`), capacity utilisation `96.2%`.
-- **Cost & CO2 Assumptions**: operating `40,392,048 USD/yr` (vehicle savings vs baseline `3,600,000 USD/yr`), CO2 proxy `21191.3 kg/day`.
+- **Internal tuning diagnostic `score_v1` J = 5.476** (used only to rank solver configs internally, not external validation): fleet_gap=`2.824`, deadhead=`0.443`, robustness=`0.176`, time=`2.034`, gate_penalty=`0.0`.
+- **Capacity & Balance**: mean `8.66 h/chain` (IQR `0.37 h`), driving cap use `96.2%`.
+- **Cost & CO2 (illustrative, using configurable assumptions)**: operating `40,392,048 USD/yr` (vehicle diff vs chained operator baseline `26,100,000 USD/yr`), CO2 proxy `21191.3 kg/day`.
 
 ## Limit Statement
 
-This plan uses **91 vehicles** and is **within 7.06% of the lower bound (85) under the stated rules**. It is not claimed to be optimal. Cost inputs (300,000 USD/vehicle-year, 35 USD/driver-hour, 0.45 USD/km fuel) and the lognormal delay parameters (mu=4.5, sigma=0.6) are stated assumptions.
+This plan uses **91 vehicles** and is **within 7.06% of the lower bound (85) under the stated rules**. It is not claimed to be optimal. Dollar estimates are illustrative, using configurable assumptions (300,000 USD/vehicle-year, 35 USD/driver-hour, 0.45 USD/km fuel unless customized) and lognormal delay parameters (mu=4.5, sigma=0.6).

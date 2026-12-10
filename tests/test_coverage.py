@@ -218,9 +218,11 @@ def test_coverage_proxy_and_corridors_to_trips(tmp_path: Path):
         "vehicles_added",
         "coverage_share_after",
         "gain_per_vehicle",
-        "greedy_guarantee",
+        "method",
+        "guarantee",
     }
-    assert res["routes"]["greedy_guarantee"] == 0.632
+    assert res["routes"]["method"] == "density_greedy"
+    assert res["routes"]["guarantee"] is None
     if res["corridors"]:
         _, gen_trips = corridors_to_trips(res["corridors"], headway_min=15, speed_kmh=20, existing_stops=stops_ext)
         assert len(gen_trips) > 0

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -20,8 +21,9 @@ def _get_saved_or_baseline_scenarios(bundle: dict[str, Any]) -> dict[str, Any]:
     if inter_p.exists():
         try:
             return json.loads(inter_p.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Failed to read interactive scenarios file %s: %s", inter_p, exc)
+            st.warning(f"Saved interactive scenario file could not be parsed ({exc}); showing base run scenarios.")
     sd = bundle["metrics"].get("scenario_detail") or {}
     return {
         "cut_k": sd.get("cut_k") or {},
@@ -110,7 +112,7 @@ def render_scenarios_tab(bundle: dict[str, Any] | None) -> None:
             "Delta (vehicles)": 0,
             "Deadhead (km)": float(bundle["metrics"]["deadhead_km"]),
             "Affected trips / chains (count)": "0 dropped",
-            "Extra cost (USD/yr — assumption)": 0,
+            "Extra cost (USD/yr — illustrative, assumption)": 0,
             "Status": "PASS (legal)" if bundle["metrics"].get("legal") else "FAIL",
         },
         {
@@ -120,7 +122,7 @@ def render_scenarios_tab(bundle: dict[str, Any] | None) -> None:
             "Delta (vehicles)": -int(ck.get("vehicles_removed", ck.get("k", 5))),
             "Deadhead (km)": float(bundle["metrics"]["deadhead_km"]),
             "Affected trips / chains (count)": f"{ck.get('dropped_trips', 0)} dropped ({ck.get('rescued_trips', 0)} rescued)",
-            "Extra cost (USD/yr — assumption)": 0,
+            "Extra cost (USD/yr — illustrative, assumption)": 0,
             "Status": "PASS (legal)" if ck.get("legal", True) else "FAIL",
         },
         {
@@ -134,7 +136,7 @@ def render_scenarios_tab(bundle: dict[str, Any] | None) -> None:
                 if dc.get("legal", True)
                 else "Violations"
             ),
-            "Extra cost (USD/yr — assumption)": int(dc.get("extra_cost_usd_per_year", 0)),
+            "Extra cost (USD/yr — illustrative, assumption)": int(dc.get("extra_cost_usd_per_year", 0)),
             "Status": "PASS (legal)" if dc.get("legal", True) else "WARNING (partial)",
         },
         {
@@ -144,11 +146,12 @@ def render_scenarios_tab(bundle: dict[str, Any] | None) -> None:
             "Delta (vehicles)": int(el.get("extra_vehicles", 0)),
             "Deadhead (km)": None,
             "Affected trips / chains (count)": f"{el.get('infeasible_chains', 0)} chains need split/charge ({el.get('charges_used', 0)} charges)",
-            "Extra cost (USD/yr — assumption)": int(el.get("extra_cost_usd_per_year", 0)),
+            "Extra cost (USD/yr — illustrative, assumption)": int(el.get("extra_cost_usd_per_year", 0)),
             "Status": "PASS (energy >= 0)" if el.get("legal", True) else "FAIL",
         },
     ]
     st.subheader("Scenario comparison")
+    st.caption("All USD figures are illustrative, using configurable cost assumptions ($300,000/veh-yr, $35/driver-hr, $0.45/km defaults).")
     st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
 
     # Map for the depot closed case showing which chains grew

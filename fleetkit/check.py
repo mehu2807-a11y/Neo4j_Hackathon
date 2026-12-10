@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 _EARTH_R_KM = 6371.0088
 
 
@@ -24,8 +26,8 @@ def _haversine_km(a: list[float] | tuple[float, float], b: list[float] | tuple[f
     return 2.0 * _EARTH_R_KM * math.asin(min(1.0, math.sqrt(max(0.0, x))))
 
 
-def check_plan(plan: dict[str, Any]) -> dict[str, Any]:
-    """Verify R1 through R9 directly from plan.json items and parameters."""
+def check_plan(plan: dict[str, Any], *, expected_rules: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Verify R1 through R9 directly from plan.json items and parameters, plus optional locked rule checks."""
     params = plan["params"]
     min_layover_s = int(params["min_layover_s"])
     transfer_stop_s = int(params["transfer_stop_s"])
@@ -43,6 +45,33 @@ def check_plan(plan: dict[str, Any]) -> dict[str, Any]:
 
     def add_v(rule: str, chain_id: int, detail: str) -> None:
         violations.append({"rule": rule, "chain": chain_id, "detail": detail})
+
+    if expected_rules is not None:
+        rule_pairs = (
+            ("min_layover_s", "min_layover_s", int),
+            ("transfer_stop_s", "transfer_stop_s", int),
+            ("max_drive_before_break_s", "max_drive_before_break_s", int),
+            ("break_len_s", "break_len_s", int),
+            ("max_drive_day_s", "max_drive_day_s", int),
+            ("require_same_depot", "require_same_depot", bool),
+        )
+        for pk, rk, cast in rule_pairs:
+            if rk in expected_rules and expected_rules[rk] is not None:
+                exp_val = cast(expected_rules[rk])
+                got_val = cast(params.get(pk))
+                if got_val != exp_val:
+                    add_v("R0", 0, f"plan.params['{pk}']={got_val!r} differs from config rule '{rk}'={exp_val!r}")
+        rk_dep = "require_depot" if "require_depot" in expected_rules else "require_depot_start_end"
+        if rk_dep in expected_rules and expected_rules[rk_dep] is not None:
+            exp_dep = bool(expected_rules[rk_dep])
+            got_dep = bool(params.get("require_depot"))
+            if got_dep != exp_dep:
+                add_v("R0", 0, f"plan.params['require_depot']={got_dep!r} differs from config rule '{rk_dep}'={exp_dep!r}")
+        rk_rng = "vehicle_range_km" if "vehicle_range_km" in expected_rules else "range_km"
+        if rk_rng in expected_rules and expected_rules[rk_rng] is not None and charge_s == 0:
+            exp_r = float(expected_rules[rk_rng])
+            if abs(range_km - exp_r) > 1e-6:
+                add_v("R0", 0, f"plan.params['range_km']={range_km} differs from config rule '{rk_rng}'={exp_r}")
 
     # R1: every non-dropped trip in exactly one chain
     trip_by_id = {t["id"]: t for t in plan["trips"]}
@@ -225,6 +254,7 @@ def check_plan(plan: dict[str, Any]) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="fleetkit-check", description="Standalone plan legality checker")
     parser.add_argument("--plan", required=True, help="Path to plan.json")
+    parser.add_argument("--config", required=False, default=None, help="Optional config.yaml to lock expected rules")
     parser.add_argument("--out", required=True, help="Path to write check.json")
     args = parser.parse_args(argv)
 
@@ -232,8 +262,16 @@ def main(argv: list[str] | None = None) -> int:
     if not plan_path.exists():
         print(f"ERROR: plan file not found: {plan_path}", file=sys.stderr)
         return 3
+    expected_rules: dict[str, Any] | None = None
+    if args.config:
+        cfg_path = Path(args.config)
+        if not cfg_path.exists():
+            print(f"ERROR: config file not found: {cfg_path}", file=sys.stderr)
+            return 3
+        cfg_raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+        expected_rules = dict(cfg_raw.get("rules") or {})
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
-    res = check_plan(plan)
+    res = check_plan(plan, expected_rules=expected_rules)
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(res, indent=2), encoding="utf-8")

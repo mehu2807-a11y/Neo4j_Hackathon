@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "run_id": "demo-madison-weekday",
+  "run_id": "madison-2026-12-10",
   "scenario": "fleet_min",
   "feed": "madison",
   "service_date": "2026-12-10",

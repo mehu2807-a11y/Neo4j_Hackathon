@@ -28,6 +28,7 @@ from app.run_io import (
     load_run_bundle,
     save_uploaded_zip,
 )
+from app.views.baseline import render_baseline_tab
 from app.views.coverage import render_coverage_tab
 from app.views.duty import render_duty_tab
 from app.views.plan import render_plan_tab
@@ -400,6 +401,7 @@ def main() -> None:
     tabs = st.tabs(
         [
             "Result",
+            "Baseline audit",
             "Plan",
             "Duty sheet",
             "Rules",
@@ -413,18 +415,20 @@ def main() -> None:
     with tabs[0]:
         render_result_tab(active_bundle, active_feed_path, active_date_str)
     with tabs[1]:
-        render_plan_tab(active_bundle)
+        render_baseline_tab(active_bundle)
     with tabs[2]:
-        render_duty_tab(active_bundle)
+        render_plan_tab(active_bundle)
     with tabs[3]:
-        render_rules_tab(active_bundle)
+        render_duty_tab(active_bundle)
     with tabs[4]:
-        render_scenarios_tab(active_bundle)
+        render_rules_tab(active_bundle)
     with tabs[5]:
-        render_coverage_tab(active_bundle)
+        render_scenarios_tab(active_bundle)
     with tabs[6]:
-        render_quality_tab(active_bundle)
+        render_coverage_tab(active_bundle)
     with tabs[7]:
+        render_quality_tab(active_bundle)
+    with tabs[8]:
         render_report_tab(active_bundle)
 
 

@@ -14,11 +14,14 @@ __pycache__/
 Thumbs.db
 *.log
 *.tmp
+AUDIT.md
 
-# Ephemeral UI runs, uploads, and temp test stores
+# Ephemeral UI runs, uploads, backups, and temp test stores
 runs/*
 !runs/demo-madison-weekday/
 !runs/demo-madison-weekday/**
 runs/_uploads/
 stores/ui_*.rl
+stores/pre-hardening/
+results/pre-hardening/
 results/tuning/stores/

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import os
 import shutil
 import traceback
@@ -218,7 +219,8 @@ def _load_json_opt(path: Path) -> Any:
     if path.exists():
         try:
             return json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Failed to parse optional JSON %s: %s", path, exc)
             return None
     return None
 
