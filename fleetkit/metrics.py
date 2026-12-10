@@ -185,6 +185,8 @@ def build_metrics(
     routes_res: dict[str, Any] | None = None,
     baseline_res: dict[str, Any] | None = None,
     warnings_list: list[str] | None = None,
+    graph_info: dict[str, Any] | None = None,
+    total_pipeline_s: float | None = None,
 ) -> dict[str, Any]:
     """Assemble metrics.json matching spec §17 schema exactly plus supporting evidence."""
     chains = plan["chains"]
@@ -304,6 +306,17 @@ def build_metrics(
         "broken_chain_pct": float(robust["broken_chain_pct"]),
         "graph_s": round(graph_s, 2),
         "solve_s": round(solve_s, 2),
+        "optimization_s": round(max(0.0, solve_s - graph_s), 2),
+        "total_pipeline_s": round(float(total_pipeline_s), 2) if total_pipeline_s is not None else round(solve_s + graph_s, 2),
+        "graph": graph_info or {
+            "source": "unknown",
+            "arcs_solver": int((evidence.get("arcs") or {}).get("arcs_kept", 0)),
+            "arcs_store": int((evidence.get("arcs") or {}).get("arcs_kept", 0)),
+            "pruning": "unknown",
+            "nodes_queried": 0,
+            "rels_queried": 0,
+            "query_s": round(graph_s, 4),
+        },
         "memory_mb": peak_memory_mb(),
         "ilp_slice_trips": int(slice_res["trips"]),
         "ilp_vehicles": int(slice_res["ilp_vehicles"]),
@@ -337,8 +350,12 @@ def build_metrics(
             "vehicles_added": 0,
             "coverage_share_after": 0.0,
             "gain_per_vehicle": 0.0,
-            "method": "density_greedy",
-            "guarantee": None,
+            "selection": {
+                "method": "exact_cpsat",
+                "solver_status": "OPTIMAL",
+                "optimal_within_candidate_set": True,
+                "objective": 0.0,
+            },
         },
         "warnings": list(warnings_list or []),
         "notes": "operator vehicles estimated by chaining published block_id run groups under active rules" if has_baseline else "no operator baseline",

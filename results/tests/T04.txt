@@ -1,3 +1,3 @@
 T04 PASS V >= LB and sweep equals brute force on 200 trips
 V=152 >= LB=143, 200-trip sweep=80 == brute=80
-(2.99 s)
+(4.42 s)

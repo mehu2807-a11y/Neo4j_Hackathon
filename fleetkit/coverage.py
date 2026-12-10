@@ -624,6 +624,142 @@ def greedy_select_corridors(
     return out
 
 
+def exact_select_corridors(
+    candidates: list[dict[str, Any]],
+    uncov_weights: np.ndarray,
+    budget_vehicles: int = 5,
+    max_routes: int = 3,
+    min_gain_floor: float = 1e-6,
+    time_limit_s: float = 5.0,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Select optimal subset of candidate corridors under budget/count caps via exact CP-SAT (single worker)."""
+    if not candidates or budget_vehicles <= 0 or max_routes <= 0:
+        return [], {
+            "method": "exact_cpsat",
+            "solver_status": "OPTIMAL",
+            "optimal_within_candidate_set": True,
+            "objective": 0.0,
+        }
+
+    # Large-instance fallback strictly labeled as non-exact greedy
+    if len(candidates) > 200 or len(uncov_weights) > 25000:
+        chosen_g = greedy_select_corridors(
+            candidates,
+            uncov_weights,
+            budget_vehicles=budget_vehicles,
+            max_routes=max_routes,
+            min_gain_floor=min_gain_floor,
+        )
+        obj_g = float(sum(float(c.get("gain", 0.0)) for c in chosen_g))
+        return chosen_g, {
+            "method": "greedy_large_instance_fallback",
+            "solver_status": "HEURISTIC",
+            "optimal_within_candidate_set": False,
+            "objective": round(obj_g, 2),
+        }
+
+    from ortools.sat.python import cp_model
+
+    n_cand = len(candidates)
+    n_cells = len(uncov_weights)
+    if n_cells == 0:
+        return [], {
+            "method": "exact_cpsat",
+            "solver_status": "OPTIMAL",
+            "optimal_within_candidate_set": True,
+            "objective": 0.0,
+        }
+
+    # Compress demand cells with identical covering-corridor subsets (exact bitmask aggregation)
+    cover_mat = np.column_stack([np.asarray(c["_mask"], dtype=bool) for c in candidates])
+    group_weights: dict[tuple[int, ...], float] = {}
+    for cell_idx in range(n_cells):
+        w = float(uncov_weights[cell_idx])
+        if w <= 0.0:
+            continue
+        cov_cands = tuple(int(c_i) for c_i in np.flatnonzero(cover_mat[cell_idx]))
+        if cov_cands:
+            group_weights[cov_cands] = group_weights.get(cov_cands, 0.0) + w
+
+    if not group_weights:
+        return [], {
+            "method": "exact_cpsat",
+            "solver_status": "OPTIMAL",
+            "optimal_within_candidate_set": True,
+            "objective": 0.0,
+        }
+
+    model = cp_model.CpModel()
+    x = [model.NewBoolVar(f"x_{c}") for c in range(n_cand)]
+    for c_idx, c_obj in enumerate(candidates):
+        if int(c_obj["vehicles"]) > int(budget_vehicles) or float(uncov_weights[c_obj["_mask"]].sum()) <= min_gain_floor:
+            model.Add(x[c_idx] == 0)
+
+    model.Add(sum(int(candidates[c]["vehicles"]) * x[c] for c in range(n_cand)) <= int(budget_vehicles))
+    model.Add(sum(x) <= int(max_routes))
+
+    scale = 100.0
+    obj_terms = []
+    for g_idx, (cov_tup, gw) in enumerate(sorted(group_weights.items())):
+        y_g = model.NewBoolVar(f"y_{g_idx}")
+        model.Add(y_g <= sum(x[c] for c in cov_tup))
+        w_int = max(1, int(round(gw * scale)))
+        obj_terms.append(w_int * y_g)
+
+    model.Maximize(sum(obj_terms))
+    solver = cp_model.CpSolver()
+    solver.parameters.num_search_workers = 1
+    solver.parameters.max_deterministic_time = float(time_limit_s)
+    solver.parameters.random_seed = 42
+    status = solver.Solve(model)
+    status_name = solver.StatusName(status)
+
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return [], {
+            "method": "exact_cpsat",
+            "solver_status": status_name,
+            "optimal_within_candidate_set": False,
+            "objective": 0.0,
+        }
+
+    chosen_idx = [c for c in range(n_cand) if solver.Value(x[c]) == 1]
+    # Order chosen corridors deterministically by solo covered demand descending
+    chosen_idx.sort(
+        key=lambda ci: (
+            -float(uncov_weights[candidates[ci]["_mask"]].sum()),
+            int(candidates[ci]["vehicles"]),
+            str(candidates[ci].get("id", ci)),
+        )
+    )
+    out: list[dict[str, Any]] = []
+    running_cov = np.zeros(n_cells, dtype=bool)
+    for rank, ci in enumerate(chosen_idx, start=1):
+        c = dict(candidates[ci])
+        c.pop("_mask", None)
+        marg_mask = candidates[ci]["_mask"] & (~running_cov)
+        gain_val = float(uncov_weights[marg_mask].sum())
+        running_cov |= candidates[ci]["_mask"]
+        c["rank"] = rank
+        c["corridor_id"] = f"R{rank}"
+        c["gain"] = round(gain_val, 1)
+        c["gain_per_vehicle"] = round(gain_val / max(int(c["vehicles"]), 1), 1)
+        c["cost_per_1k_reached"] = (
+            round(float(c["cost_year_usd"]) / (gain_val / 1000.0), 0)
+            if gain_val > 1e-6
+            else None
+        )
+        out.append(c)
+
+    exact_obj = float(uncov_weights[running_cov].sum()) if chosen_idx else 0.0
+    sel_meta = {
+        "method": "exact_cpsat",
+        "solver_status": status_name,
+        "optimal_within_candidate_set": bool(status == cp_model.OPTIMAL),
+        "objective": round(exact_obj, 2),
+    }
+    return out, sel_meta
+
+
 def compute_coverage(
     stops: list[Stop],
     trips: list[Trip],
@@ -732,7 +868,7 @@ def compute_coverage(
         veh_year_usd=veh_year_usd,
     )
 
-    chosen = greedy_select_corridors(
+    chosen, sel_meta = exact_select_corridors(
         candidates=candidates,
         uncov_weights=uncov_w,
         budget_vehicles=budget_vehicles,
@@ -780,8 +916,7 @@ def compute_coverage(
         "vehicles_added": int(vehicles_added),
         "coverage_share_after": cov_share_after,
         "gain_per_vehicle": gpv,
-        "method": "density_greedy",
-        "guarantee": None,
+        "selection": sel_meta,
     }
 
     return {

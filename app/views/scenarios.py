@@ -154,6 +154,14 @@ def render_scenarios_tab(bundle: dict[str, Any] | None) -> None:
     st.caption("All USD figures are illustrative, using configurable cost assumptions ($300,000/veh-yr, $35/driver-hr, $0.45/km defaults).")
     st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
 
+    st.info(
+        f"**Fleet-cut & disruption trace (`cut_k={ck.get('k', 0)}`):** "
+        f"Cutting {ck.get('vehicles_removed', 0)} vehicles (from {len(bundle['plan'].get('chains', []))} to {ck.get('vehicles', '-')}) "
+        f"after rider-weighted trip rescue drops **{ck.get('dropped_trips', 0)} trips** "
+        f"(`{ck.get('rescued_trips', 0)}` trips rescued, **{ck.get('rider_weight_share_pct', 0)}%** rider-weight share affected) while preserving 0 hard-rule violations. "
+        f"All dollar figures above are **illustrative, using configurable assumptions** (`vehicle_year_usd`, `driver_hour_usd`, `fuel_km_usd` set in the Costs section)."
+    )
+
     # Map for the depot closed case showing which chains grew
     st.subheader("Depot-closure impact map (chains that grew in deadhead)")
     chain_map = sc_data.get("chain_growth_map") or []

@@ -1,3 +1,3 @@
 T05 PASS Flow and assignment solvers give same chain count
 network_simplex=134 (cost=5319971), assignment=134
-(1.05 s)
+(10.25 s)

@@ -1,3 +1,4 @@
+// Rule bottleneck pricing via (:Rule)-[:BINDS]->(:Chain)
 MATCH (r:Rule)-[b:BINDS]->(c:Chain)
 RETURN r.id AS rule_id,
        r.text AS rule_text,

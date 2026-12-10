@@ -11,7 +11,7 @@ import numpy as np
 from ortools.graph.python import min_cost_flow
 from ortools.sat.python import cp_model
 
-from fleetkit.model import NetworkContext, arc_feasible_single, build_arcs
+from fleetkit.model import ArcSet, NetworkContext, arc_feasible_single, build_arcs
 from fleetkit.repair import (
     BuiltChain,
     PlanParams,
@@ -626,6 +626,9 @@ def _ruin_and_repack(
     packs_per_s = 150.0 if len(init_tups) > 130 else 70.0
     max_packs = max(60, int(round(max_sec * packs_per_s)))
     max_passes = 28 if len(init_tups) > 130 else 18
+    if P.max_drive_day_s >= 86400 and max_sec <= 4.0:
+        max_packs = 25
+        max_passes = 4
     safety_deadline = t0 + 120.0
     pack_calls = [0]
     trips = ctx.trips
@@ -1171,6 +1174,7 @@ def optimize_chains(
     cfg: dict[str, Any],
     *,
     budget_s: float | None = None,
+    prebuilt_arcs: ArcSet | None = None,
 ) -> RepairResult:
     """Deterministic R1..R9 duty optimizer: multi-weight flow, DP splits, Ruin-K, Regret-2 squeeze, cluster LNS, 2-opt*/swap polish, and CP-SAT Set Partitioning."""
     m_cfg = cfg.get("model", {})
@@ -1194,8 +1198,8 @@ def optimize_chains(
     polish_budget = int(m_cfg.get("polish_work_budget", 1_000_000))
     scale = max(0.55, min(1.35, tot_budget / 16.0))
 
-    # Full-day candidate graph preserves all cross-peak R4 breaks (vectorized flow makes 10**9 fast)
-    arcs_inf = build_arcs(ctx, max_wait_s=10**9)
+    # Use Relate-retrieved candidate graph when provided, else build arcs explicitly
+    arcs_inf = prebuilt_arcs if prebuilt_arcs is not None else build_arcs(ctx, max_wait_s=10**9)
 
     dp_t = [t for ch in flow_chains for t in dp_split_chain(ctx, P, ch, charge_frac)]
     rep_base = repair_all(ctx, P, flow_chains, policy=policy, charge_frac=charge_frac, do_merge=False)

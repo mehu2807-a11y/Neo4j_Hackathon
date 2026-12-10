@@ -177,6 +177,115 @@ def load_run_coverage(run_id: str, run_dir_str: str, mtime: float = 0.0) -> dict
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+def resolve_store_path(bundle: dict[str, Any]) -> Path | None:
+    """Resolve the Relate .rl store path for an active run bundle."""
+    meta = bundle.get("meta") or {}
+    cand = meta.get("store_path")
+    if cand and Path(cand).exists():
+        return Path(cand)
+    feed = str((bundle.get("metrics") or {}).get("feed") or "")
+    for p in (ROOT_DIR / "stores" / f"ui_{feed}.rl", ROOT_DIR / "stores" / f"{feed}.rl"):
+        if p.exists():
+            return p
+    return None
+
+
+@st.cache_data(show_spinner=False)
+def load_relate_stats_cached(run_id: str, store_path_str: str, store_mtime: float, date_str: str) -> dict[str, Any]:
+    """Cached live Relate graph statistics and Cypher-only invariant checks."""
+    _ = (run_id, store_mtime)
+    from fleetkit.graphrepo import get_graph_stats, verify_graph_invariants
+
+    db = open_store(store_path_str)
+    try:
+        stats = get_graph_stats(db)
+        invariants = verify_graph_invariants(db, date_str, scenario="fleet_min")
+        return {"stats": stats, "invariants": invariants}
+    finally:
+        db.close()
+
+
+@st.cache_data(show_spinner=False)
+def query_relate_neighborhood_cached(
+    run_id: str,
+    store_path_str: str,
+    store_mtime: float,
+    entity_type: str,
+    entity_id: str,
+    date_str: str,
+    scenario: str,
+) -> dict[str, Any]:
+    """Cached Relate neighborhood subgraph & Cypher trace query."""
+    _ = (run_id, store_mtime)
+    from fleetkit.graphrepo import get_entity_neighborhood
+
+    db = open_store(store_path_str)
+    try:
+        return get_entity_neighborhood(db, entity_type, entity_id, date_str, scenario=scenario)
+    finally:
+        db.close()
+
+
+@st.cache_data(show_spinner=False)
+def query_relate_chain_trace_cached(
+    run_id: str,
+    store_path_str: str,
+    store_mtime: float,
+    chain_id: int,
+    date_str: str,
+    scenario: str,
+) -> dict[str, Any]:
+    """Cached Relate decision trace for a vehicle chain."""
+    _ = (run_id, store_mtime)
+    from fleetkit.graphrepo import get_chain_decision_trace
+
+    db = open_store(store_path_str)
+    try:
+        return get_chain_decision_trace(db, int(chain_id), date_str, scenario=scenario)
+    finally:
+        db.close()
+
+
+@st.cache_data(show_spinner=False)
+def query_relate_depot_impact_cached(
+    run_id: str,
+    store_path_str: str,
+    store_mtime: float,
+    depot_id: str,
+    date_str: str,
+    scenario: str,
+) -> dict[str, Any]:
+    """Cached Relate depot-closure impact traversal."""
+    _ = (run_id, store_mtime)
+    from fleetkit.graphrepo import get_depot_closure_impact
+
+    db = open_store(store_path_str)
+    try:
+        rows, meta = get_depot_closure_impact(db, depot_id, date_str, scenario=scenario)
+        return {"rows": rows, "meta": meta}
+    finally:
+        db.close()
+
+
+@st.cache_data(show_spinner=False)
+def query_relate_connectivity_gaps_cached(
+    run_id: str,
+    store_path_str: str,
+    store_mtime: float,
+    date_str: str,
+) -> dict[str, Any]:
+    """Cached Relate query for trips with zero predecessors or successors."""
+    _ = (run_id, store_mtime)
+    from fleetkit.graphrepo import get_trip_connectivity_gaps
+
+    db = open_store(store_path_str)
+    try:
+        rows, meta = get_trip_connectivity_gaps(db, date_str)
+        return {"rows": rows, "meta": meta}
+    finally:
+        db.close()
+
+
 def load_run_bundle(run_id: str) -> dict[str, Any]:
     """Load complete saved run artifacts from disk using cached file readers."""
     rdir = resolve_run_dir(run_id)
@@ -348,11 +457,11 @@ def execute_fleetkit_run(
         db = open_store(store_path)
         try:
             persist_ingest(db, data, cfg=cfg)
-            persist_graph(db, ctx, arcs)
+            gr_counts = persist_graph(db, ctx, arcs, top_k_store=None)
         finally:
             db.close()
 
-        _tick("flow", "Solving network min-cost flow, repairing duty rules, computing bounds, and screening coverage...")
+        _tick("flow", "Querying Relate graph, solving min-cost flow, repairing duty rules, computing bounds, and screening coverage...")
         run_dir.mkdir(parents=True, exist_ok=True)
         bundle = run_single_date(
             store_path=store_path,
@@ -366,6 +475,8 @@ def execute_fleetkit_run(
                 "expanded_from_frequencies": data.expanded_from_frequencies,
                 "expected_from_frequencies": data.expected_from_frequencies,
                 "geometry_check": data.geometry_check,
+                "arcs_solver": gr_counts["arcs_solver"],
+                "graph_pruning": gr_counts["pruning"],
             },
             persist_to_store=True,
             feed_path=feed_path,
@@ -450,7 +561,15 @@ def relax_rule_and_resolve(bundle: dict[str, Any], rule_id: str) -> dict[str, An
         raise ValueError(f"Unsupported rule for relaxation: {rule_id}")
 
     loaded, ctx, cfg = _load_context_for_run(bundle)
-    fs = prepare_flow(ctx, cfg, cross_check=False)
+    meta = bundle.get("meta") or {}
+    st_path = Path(meta.get("store_path") or (ROOT_DIR / "stores" / f"{bundle['metrics']['feed']}.rl"))
+    fs = prepare_flow(
+        ctx,
+        cfg,
+        cross_check=False,
+        store_path=st_path if st_path.exists() else None,
+        allow_in_memory=not st_path.exists(),
+    )
     base_plan = bundle["plan"]
     base_v = len(base_plan["chains"])
     veh_cost = float(cfg["cost"]["vehicle_year_usd"])
@@ -512,13 +631,21 @@ def run_interactive_scenario(
 ) -> dict[str, Any]:
     """Run cut_k, depot_closed (with per-chain growth), and electric scenario for the active run."""
     loaded, ctx, cfg = _load_context_for_run(bundle)
+    meta = bundle.get("meta") or {}
+    st_path = Path(meta.get("store_path") or (ROOT_DIR / "stores" / f"{bundle['metrics']['feed']}.rl"))
     cfg_sc = json.loads(json.dumps(cfg))
     cfg_sc["scenario"]["cut_k"] = int(cut_k)
     cfg_sc["scenario"]["closed_depot"] = str(closed_depot)
     cfg_sc["electric"]["range_km"] = float(electric_range_km)
     cfg_sc["electric"]["charge_min"] = int(electric_charge_min)
 
-    fs = prepare_flow(ctx, cfg_sc, cross_check=False)
+    fs = prepare_flow(
+        ctx,
+        cfg_sc,
+        cross_check=False,
+        store_path=st_path if st_path.exists() else None,
+        allow_in_memory=not st_path.exists(),
+    )
     base_plan = bundle["plan"]
     rid = bundle["run_id"]
 
@@ -531,7 +658,7 @@ def run_interactive_scenario(
     chain_growth_map: list[dict[str, Any]] = []
     if len(depot_ids) >= 2:
         target_depot = closed_depot if closed_depot in depot_ids else depot_ids[0]
-        dc_plan, dc_res = scenario_depot_closed(ctx, fs.chains, cfg_sc, base_plan, rid, closed=target_depot)
+        dc_plan, dc_res = scenario_depot_closed(ctx, fs.chains, cfg_sc, base_plan, rid, closed=target_depot, prebuilt_arcs=fs.arcs)
         # Map first trip id -> base chain deadhead_km to detect which chains grew on depot close
         base_dh_by_trip: dict[str, float] = {}
         for ch in base_plan["chains"]:

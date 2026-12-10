@@ -186,16 +186,52 @@ class FlowState:
     cross_check: MatchingResult | None
     graph_seconds: float
     solve_seconds: float
+    graph_meta: dict[str, Any] | None = None
 
 
-def prepare_flow(ctx: NetworkContext, cfg: dict[str, Any], cross_check: bool = False) -> FlowState:
-    """Build compatibility arcs and solve min-cost path cover (+ optional cross-check)."""
+def prepare_flow(
+    ctx: NetworkContext,
+    cfg: dict[str, Any],
+    cross_check: bool = False,
+    *,
+    store_path: str | Path | None = None,
+    db: Any | None = None,
+    allow_in_memory: bool = True,
+) -> FlowState:
+    """Retrieve candidate arcs from Relate store (default when store/db provided) or explicit in-memory fallback, then solve path cover."""
     t0 = time.perf_counter()
-    # For very large timetables (>2500 trips), cap wait at 1h and compact top-60 arcs/trip for O(n) memory & speed
-    if len(ctx.trips) > 2500:
-        arcs = compact_arcs_for_store(build_arcs(ctx, max_wait_s=3600), top_k=60)
+    graph_meta: dict[str, Any] = {}
+    if db is not None or store_path is not None:
+        from fleetkit.graph import open_store
+        from fleetkit.graphrepo import get_candidate_arcs_as_arcset
+
+        own_conn = False
+        conn = db
+        if conn is None:
+            conn = open_store(store_path)  # type: ignore[arg-type]
+            own_conn = True
+        try:
+            arcs, dep_sum, repo_meta = get_candidate_arcs_as_arcset(conn, ctx, ctx.service_date)
+        finally:
+            if own_conn:
+                conn.close()
+        graph_meta = {**repo_meta, **dep_sum}
     else:
-        arcs = build_arcs(ctx)
+        if not allow_in_memory:
+            raise RuntimeError("Relate store/db required when allow_in_memory=False (no silent fallback).")
+        # For very large timetables (>2500 trips), cap wait at 1h and compact top-60 arcs/trip for O(n) memory & speed
+        if len(ctx.trips) > 2500:
+            arcs = compact_arcs_for_store(build_arcs(ctx, max_wait_s=3600), top_k=60)
+        else:
+            arcs = build_arcs(ctx)
+        graph_meta = {
+            "source": "in_memory_explicit",
+            "arcs_store": len(arcs.from_idx),
+            "arcs_used": len(arcs.from_idx),
+            "nodes_queried": 0,
+            "rels_queried": 0,
+            "query_s": 0.0,
+        }
     graph_s = round(time.perf_counter() - t0, 4)
 
     solver_name = str(cfg["model"].get("flow_solver", "network_simplex"))
@@ -217,4 +253,5 @@ def prepare_flow(ctx: NetworkContext, cfg: dict[str, Any], cross_check: bool = F
         cross_check=cc,
         graph_seconds=graph_s,
         solve_seconds=matching.seconds,
+        graph_meta=graph_meta,
     )

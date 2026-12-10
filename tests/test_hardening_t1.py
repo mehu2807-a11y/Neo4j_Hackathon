@@ -64,8 +64,8 @@ def test_forced_bad_zip_and_coverage_logged_warning(tmp_path: Path, caplog: pyte
     warns = cov.get("warnings") or []
     assert any("intermediate-stop lookup failed" in w for w in warns)
     assert any("intermediate-stop lookup failed" in r.message for r in caplog.records)
-    assert cov["routes"]["guarantee"] is None
-    assert cov["routes"]["method"] == "density_greedy"
+    assert cov["routes"]["selection"]["method"] == "exact_cpsat"
+    assert cov["routes"]["selection"]["solver_status"] == "OPTIMAL"
 
 
 def test_forced_unreachable_trip_raises_with_trip_id_and_reason():

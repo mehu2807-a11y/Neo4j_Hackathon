@@ -1,3 +1,3 @@
 T07 PASS Determinism: identical hash and simulation on rerun
-hash=sha256:f16c0056d7cccf1b, spares_p95=2 == 2
-(32.35 s)
+hash=sha256:0e2577aebbd2ea89, spares_p95=2 == 2
+(28.63 s)

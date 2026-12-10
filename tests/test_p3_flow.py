@@ -49,15 +49,15 @@ def test_f06_arcs_obey_r6_and_s3_and_t05_two_solvers(tmp_path: Path):
     assert m1.chains == m2.chains == m3.chains
     assert m1.cost_centi == m2.cost_centi == m3.cost_centi
 
-    # Persist graph into Relate and check counts
+    # Persist graph into Relate and check DEPOT_ACCESS + CAN_FOLLOW counts
     rl = tmp_path / "p3.rl"
     db = open_store(rl)
     try:
         persist_ingest(db, data, cfg=cfg)
         counts = persist_graph(db, ctx, arcs, top_k_store=30)
         cf = list(db.execute("MATCH (:Trip)-[r:CAN_FOLLOW]->(:Trip) RETURN count(r) AS n"))[0]["n"]
-        cs = list(db.execute("MATCH (:Depot)-[r:CAN_SERVE]->(:Trip) RETURN count(r) AS n"))[0]["n"]
+        da = list(db.execute("MATCH (:Depot)-[r:DEPOT_ACCESS]->(:Trip) RETURN count(r) AS n"))[0]["n"]
         assert cf == counts["can_follow"] > 0
-        assert cs == counts["can_serve"] == len(ctx.depots) * len(ctx.trips)
+        assert da == counts["depot_access"] == len(ctx.depots) * len(ctx.trips)
     finally:
         db.close()

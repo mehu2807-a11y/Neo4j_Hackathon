@@ -324,9 +324,9 @@ def build_arcs(
     )
 
 
-def compact_arcs_for_store(arcs: ArcSet, top_k: int = 45) -> ArcSet:
-    """Keep top_k cheapest outgoing arcs per trip plus all same-route/same-stop arcs for compact .rl storage."""
-    if arcs.n == 0 or len(arcs.from_idx) == 0:
+def compact_arcs_for_store(arcs: ArcSet, top_k: int | None = 45) -> ArcSet:
+    """Keep top_k cheapest outgoing arcs per trip plus all same-route/same-stop arcs, or all arcs if top_k is None."""
+    if arcs.n == 0 or len(arcs.from_idx) == 0 or top_k is None or int(top_k) <= 0 or int(top_k) >= arcs.n:
         return arcs
     order = np.lexsort((arcs.to_idx, arcs.cost_centi, arcs.from_idx))
     f_sorted = arcs.from_idx[order]
@@ -335,7 +335,7 @@ def compact_arcs_for_store(arcs: ArcSet, top_k: int = 45) -> ArcSet:
     keep = np.zeros(len(arcs.from_idx), dtype=bool)
     for i in range(arcs.n):
         s = int(starts[i])
-        c = min(int(counts[i]), top_k)
+        c = min(int(counts[i]), int(top_k))
         keep[order[s : s + c]] = True
     keep |= arcs.same_route | arcs.same_stop
     return ArcSet(

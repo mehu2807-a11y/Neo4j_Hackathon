@@ -28,10 +28,11 @@ def test_app_demo_mode_multi_tabs_and_metrics(monkeypatch):
     at.run()
 
     assert not at.exception, f"Unexpected exceptions: {[e.value for e in at.exception]}"
-    assert len(at.tabs) == 9
+    assert len(at.tabs) == 10
     assert [t.label for t in at.tabs] == [
         "Result",
         "Baseline audit",
+        "Connected Context",
         "Plan",
         "Duty sheet",
         "Rules",
@@ -66,9 +67,19 @@ def test_app_demo_mode_multi_tabs_and_metrics(monkeypatch):
     btn_labels = {b.label for b in at.button}
     assert "Relax R2 and re-solve" in btn_labels
 
+    # Tab 3 (Connected Context): live Relate node/edge metrics and Cypher expanders rendered
+    assert "Total graph nodes" in m_labels
+    assert "Total graph edges" in m_labels
+    assert "Graph-only verification" in "\n".join(s.value for s in at.subheader)
+
+    # No raw Cypher MATCH/CREATE/RETURN strings inside UI modules
+    for ui_py in (ROOT_DIR / "app").rglob("*.py"):
+        ui_txt = ui_py.read_text(encoding="utf-8")
+        assert "MATCH (" not in ui_txt, f"Raw Cypher found in UI module {ui_py}"
+
     # Tab 6: Coverage and new routes (honesty notice + proxy warning when proxy)
     warning_texts = "\n".join(w.value for w in at.warning)
-    assert "no global optimality guarantee under budget constraints" in warning_texts
+    assert "optimal only within generated candidate corridors" in warning_texts
     assert "Headway is a choice" in warning_texts
     error_texts = "\n".join(e.value for e in at.error)
     assert "Demand is a proxy" in error_texts

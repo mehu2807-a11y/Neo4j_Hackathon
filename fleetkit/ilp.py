@@ -9,11 +9,12 @@ import time
 from dataclasses import dataclass, replace
 from typing import Any
 
+import numpy as np
 from ortools.sat.python import cp_model
 
 from fleetkit.bound import concurrency_sweep
 from fleetkit.flow import chains_from_matching, solve_min_cost_flow
-from fleetkit.model import NetworkContext, build_arcs, build_context
+from fleetkit.model import ArcSet, NetworkContext, build_arcs, build_context
 from fleetkit.repair import BuiltChain, RepairResult, params_from_cfg, repair_all, try_build
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,6 +86,7 @@ def exact_ilp_slice(
     ctx: NetworkContext,
     cfg: dict[str, Any],
     warm_segments: list[BuiltChain] | None = None,
+    prebuilt_arcs: ArcSet | None = None,
 ) -> SliceResult:
     """Solve an exact OR-Tools CP-SAT model on a <=ilp_trip_cap slice with all rules R1..R9."""
     trip_cap = int(cfg["model"]["ilp_trip_cap"])
@@ -93,8 +95,28 @@ def exact_ilp_slice(
     idx, used_routes = select_slice_indices(ctx, trip_cap, max_routes=max_routes)
     n = len(idx)
 
-    # Fast-path flow + repair on the exact same slice (plus slice-local optimize_chains)
-    arcs = build_arcs(ctx, trip_indices=idx)
+    # Fast-path flow + repair on the exact same slice (projected from Relate prebuilt_arcs when available)
+    if prebuilt_arcs is not None:
+        g2l_map = {gi: li for li, gi in enumerate(idx)}
+        idx_mask_arr = np.zeros(prebuilt_arcs.n, dtype=bool)
+        idx_mask_arr[idx] = True
+        in_slice = idx_mask_arr[prebuilt_arcs.from_idx] & idx_mask_arr[prebuilt_arcs.to_idx]
+        sub_u = np.array([g2l_map[int(u)] for u in prebuilt_arcs.from_idx[in_slice].tolist()], dtype=np.int32)
+        sub_v = np.array([g2l_map[int(v)] for v in prebuilt_arcs.to_idx[in_slice].tolist()], dtype=np.int32)
+        arcs = ArcSet(
+            n=n,
+            from_idx=sub_u,
+            to_idx=sub_v,
+            cost_centi=prebuilt_arcs.cost_centi[in_slice],
+            dh_s=prebuilt_arcs.dh_s[in_slice],
+            dh_km=prebuilt_arcs.dh_km[in_slice],
+            same_route=prebuilt_arcs.same_route[in_slice],
+            same_stop=prebuilt_arcs.same_stop[in_slice],
+            pairs_examined=int(n * (n - 1) // 2),
+            build_seconds=0.0,
+        )
+    else:
+        arcs = build_arcs(ctx, trip_indices=idx)
     matching = solve_min_cost_flow(arcs)
     chains_sub = chains_from_matching(matching.next_idx)
     local_chains = [[idx[x] for x in ch] for ch in chains_sub]
@@ -114,7 +136,7 @@ def exact_ilp_slice(
             ctx.depots,
             cfg,
         )
-        rep_sub = optimize_chains(ctx_sub, P, chains_sub, cfg, budget_s=4.0)
+        rep_sub = optimize_chains(ctx_sub, P, chains_sub, cfg, budget_s=4.0, prebuilt_arcs=arcs)
         charge_frac = float(cfg.get("electric", {}).get("charge_start_fraction", 0.35))
         mapped_segs = [
             try_build(ctx, P, [idx[li] for li in seg.ids], charge_frac=charge_frac)

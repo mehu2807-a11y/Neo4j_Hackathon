@@ -285,11 +285,14 @@ def report_markdown(m: dict[str, Any]) -> str:
             f"within `{cov.get('walk_radius_m', 400)} m` (source: `{cov.get('demand_source', 'proxy')}`)."
         )
         if rts:
+            sel_m = rts.get("selection") or {}
+            sel_method = sel_m.get("method", rts.get("method", "exact_cpsat"))
+            sel_status = sel_m.get("solver_status", "OPTIMAL")
             L.append(
                 f"- **Suggested corridors**: `{rts.get('chosen', 0)}` chosen from `{rts.get('candidates', 0)}` candidates "
                 f"(+{rts.get('vehicles_added', 0)} vehicles), reaching `{round(float(rts.get('coverage_share_after', 0.0)) * 100.0, 1)}%` "
-                f"total coverage (`gain_per_vehicle={rts.get('gain_per_vehicle', 0.0)}`, selection method `{rts.get('method', 'density_greedy')}` — "
-                "no worst-case approximation guarantee claimed under knapsack vehicle budgets)."
+                f"total coverage (`gain_per_vehicle={rts.get('gain_per_vehicle', 0.0)}`, selection `{sel_method}` status=`{sel_status}`, "
+                f"optimal_within_candidate_set=`{sel_m.get('optimal_within_candidate_set', False)}`)."
             )
         L.append("")
 

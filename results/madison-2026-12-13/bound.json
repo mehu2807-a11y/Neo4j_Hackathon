@@ -1,5 +1,5 @@
 {
-  "vehicles": 70,
+  "vehicles": 71,
   "lb_concurrency": 38,
   "lb_entry": 0,
   "lb_hours": 65,
@@ -7,8 +7,8 @@
   "min_total_drive_hours": 581.88,
   "lb_cover": 50,
   "lb": 65,
-  "gap_pct": 7.69,
-  "gap_pct_concurrency_only": 84.21,
+  "gap_pct": 9.23,
+  "gap_pct_concurrency_only": 86.84,
   "unreachable_from_depot": 0,
   "valid": true,
   "warnings": [],

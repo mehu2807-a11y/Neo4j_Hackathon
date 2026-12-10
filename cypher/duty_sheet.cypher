@@ -1,3 +1,4 @@
+// Render vehicle duty sheet steps ordered by (:Chain)-[:CONTAINS {seq}]->(:Trip); bind $chain_id
 MATCH (c:Chain {id: $chain_id, scenario: 'fleet_min'})-[rel:CONTAINS]->(t:Trip)
 RETURN rel.seq AS seq,
        t.id AS trip_id,

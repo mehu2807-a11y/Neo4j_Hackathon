@@ -33,8 +33,14 @@ Transit agencies plan schedules, manage union/safety constraints (`4.5h` driving
 - Parallel SciPy/HiGHS MIP timeouts broke strict run-to-run `plan_hash` determinism on Kingston, pushing us back to work-bounded local search + single-worker warm-started CP-SAT.
 
 ## Accomplishments That We're Proud Of
-- Dropped Madison weekday fleet size across tuning rounds from `163 -> 157 -> 153 -> 152` vehicles (`39` fewer vs chained operator baseline `191`, `6.29%` gap vs lower bound `143`, deadhead cut from `15.11% -> 9.01%`) while cutting `spares` simulation latency via NumPy vectorization to `~0.15s`.
-- Acceptance gates (`T01`–`T16`), baseline audit, coverage mathematical property tests, and Streamlit UI tests pass.
+
+<!-- BEGIN_SYNC:DEVPOST_METRICS -->
+- **Madison Metro Weekday (`2026-12-10`):** `1,704` trips -> **`152` legal vehicles** vs **`191` chained operator vehicles** (`211` raw `block_id` run groups; **`39` fewer**), within **`6.29%`** of lower bound `143` (`9.55%` deadhead, `480,696` stored Relate `CAN_FOLLOW` edges, pruning=`none`).
+- **Kingston Transit (`2026-12-10`):** `1,485` trips -> **`91` legal vehicles** vs **`178` chained operator vehicles** (`103` raw run groups; **`87` fewer**), lower bound `85` (`7.06%` gap).
+- **Exact Corridor Screening (`madison-2026-12-10`, `proxy` source):** `77.51%` -> `78.17%` (`+4` vehicles across `1` chosen corridor(s), method=`exact_cpsat`).
+<!-- END_SYNC:DEVPOST_METRICS -->
+
+- Acceptance gates (`T01`–`T16`), baseline audit, Relate graph parity & anti-bypass tests, exact corridor CP-SAT checks, and Streamlit UI tests pass.
 
 ## Built With
 `python`, `relate-db`, `cypher`, `ortools`, `scipy`, `numpy`, `pandas`, `scikit-learn`, `streamlit`, `plotly`, `pydeck`

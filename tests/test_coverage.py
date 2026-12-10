@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import random
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,7 @@ from fleetkit.coverage import (
     compute_coverage,
     corridor_gain,
     corridor_vehicles,
+    exact_select_corridors,
     greedy_select_corridors,
 )
 from fleetkit.ingest import Stop, Trip
@@ -218,12 +220,60 @@ def test_coverage_proxy_and_corridors_to_trips(tmp_path: Path):
         "vehicles_added",
         "coverage_share_after",
         "gain_per_vehicle",
-        "method",
-        "guarantee",
+        "selection",
     }
-    assert res["routes"]["method"] == "density_greedy"
-    assert res["routes"]["guarantee"] is None
+    assert res["routes"]["selection"]["method"] == "exact_cpsat"
+    assert res["routes"]["selection"]["solver_status"] == "OPTIMAL"
     if res["corridors"]:
         _, gen_trips = corridors_to_trips(res["corridors"], headway_min=15, speed_kmh=20, existing_stops=stops_ext)
         assert len(gen_trips) > 0
         assert all(isinstance(t.start_s, int) and isinstance(t.end_s, int) for t in gen_trips)
+
+
+def test_exact_cpsat_matches_bruteforce_on_8_overlapping_candidates():
+    """On 8 overlapping candidates under budget/max_routes, exact CP-SAT matches brute-force global optimum."""
+    rng = random.Random(12345)
+    n_cells = 18
+    weights = np.array([float(rng.randint(10, 250)) for _ in range(n_cells)], dtype=float)
+    candidates = []
+    for i in range(8):
+        # Overlapping cell coverage masks + varying vehicle costs (1..4)
+        mask = np.array([rng.random() < 0.35 for _ in range(n_cells)], dtype=bool)
+        if not mask.any():
+            mask[i % n_cells] = True
+        veh = rng.randint(1, 3)
+        candidates.append(
+            {
+                "id": f"CAND_{i}",
+                "kind": "principal_axis",
+                "endpoints": f"A{i} -> B{i}",
+                "length_km": 6.0,
+                "new_stops": 10,
+                "new_stops_outside_walk": 8,
+                "vehicles": veh,
+                "cost_year_usd": veh * 300000,
+                "stops": [],
+                "_mask": mask,
+            }
+        )
+
+    budget = 5
+    max_routes = 3
+    best_bf = -1.0
+    for r in range(0, max_routes + 1):
+        for comb in combinations(range(8), r):
+            if sum(candidates[c]["vehicles"] for c in comb) <= budget:
+                u_mask = np.zeros(n_cells, dtype=bool)
+                for c in comb:
+                    u_mask |= candidates[c]["_mask"]
+                val = float(weights[u_mask].sum())
+                if val > best_bf:
+                    best_bf = val
+
+    chosen, meta = exact_select_corridors(candidates, weights, budget_vehicles=budget, max_routes=max_routes)
+    assert meta["method"] == "exact_cpsat"
+    assert meta["solver_status"] == "OPTIMAL"
+    assert meta["optimal_within_candidate_set"] is True
+    assert abs(float(meta["objective"]) - best_bf) < 1e-6
+    assert sum(int(c["vehicles"]) for c in chosen) <= budget
+    assert len(chosen) <= max_routes
