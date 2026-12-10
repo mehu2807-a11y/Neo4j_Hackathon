@@ -9,11 +9,15 @@
   "routes": {
     "candidates": 32,
     "chosen": 1,
-    "vehicles_added": 3,
-    "coverage_share_after": 0.7806,
-    "gain_per_vehicle": 14691.27,
-    "method": "density_greedy",
-    "guarantee": null
+    "vehicles_added": 4,
+    "coverage_share_after": 0.7817,
+    "gain_per_vehicle": 13162.27,
+    "selection": {
+      "method": "exact_cpsat",
+      "solver_status": "OPTIMAL",
+      "optimal_within_candidate_set": true,
+      "objective": 52649.14
+    }
   },
   "demand_note": "Stop-density proxy (no CSV or GHSL uploaded)",
   "warnings": [],
@@ -31667,193 +31671,215 @@
   ],
   "corridors": [
     {
-      "id": "C18",
+      "id": "C22",
       "kind": "principal_axis",
-      "endpoints": "Fordem at Lakewood <-> University Bay at Lot 76",
-      "start_stop_name": "Fordem at Lakewood",
-      "end_stop_name": "University Bay at Lot 76",
-      "length_km": 5.56,
-      "round_trip_min": 43.37,
-      "new_stops": 15,
-      "truly_new_stops": 10,
-      "overlap_share": 0.2,
-      "demand_covered": 44073.8,
-      "vehicles": 3,
-      "cost_year_usd": 900000.0,
+      "endpoints": "Dean at Winnequah <-> Mendota at Hoover",
+      "start_stop_name": "Dean at Winnequah",
+      "end_stop_name": "Mendota at Hoover",
+      "length_km": 6.26,
+      "round_trip_min": 47.54,
+      "new_stops": 17,
+      "truly_new_stops": 9,
+      "overlap_share": 0.235,
+      "demand_covered": 52649.1,
+      "vehicles": 4,
+      "cost_year_usd": 1200000.0,
       "stops": [
         {
-          "stop_id": "NEW_C18_1",
-          "lat": 43.096657,
-          "lon": -89.363804,
+          "stop_id": "NEW_C22_1",
+          "lat": 43.069506,
+          "lon": -89.338238,
           "dist_to_existing_m": 0.0,
           "is_new": false
         },
         {
-          "stop_id": "NEW_C18_2",
-          "lat": 43.09634,
-          "lon": -89.368325,
-          "dist_to_existing_m": 88.3,
+          "stop_id": "NEW_C22_2",
+          "lat": 43.072738,
+          "lon": -89.340388,
+          "dist_to_existing_m": 400.0,
+          "is_new": true
+        },
+        {
+          "stop_id": "NEW_C22_3",
+          "lat": 43.076027,
+          "lon": -89.340334,
+          "dist_to_existing_m": 745.6,
+          "is_new": true
+        },
+        {
+          "stop_id": "NEW_C22_4",
+          "lat": 43.079361,
+          "lon": -89.338502,
+          "dist_to_existing_m": 1097.3,
+          "is_new": true
+        },
+        {
+          "stop_id": "NEW_C22_5",
+          "lat": 43.082696,
+          "lon": -89.33667,
+          "dist_to_existing_m": 923.0,
+          "is_new": true
+        },
+        {
+          "stop_id": "NEW_C22_6",
+          "lat": 43.086031,
+          "lon": -89.334838,
+          "dist_to_existing_m": 573.7,
+          "is_new": true
+        },
+        {
+          "stop_id": "NEW_C22_7",
+          "lat": 43.089366,
+          "lon": -89.333005,
+          "dist_to_existing_m": 262.0,
           "is_new": false
         },
         {
-          "stop_id": "NEW_C18_3",
-          "lat": 43.095141,
-          "lon": -89.372963,
-          "dist_to_existing_m": 260.6,
+          "stop_id": "NEW_C22_8",
+          "lat": 43.0927,
+          "lon": -89.331173,
+          "dist_to_existing_m": 309.0,
           "is_new": false
         },
         {
-          "stop_id": "NEW_C18_4",
-          "lat": 43.093942,
-          "lon": -89.3776,
-          "dist_to_existing_m": 489.2,
-          "is_new": true
-        },
-        {
-          "stop_id": "NEW_C18_5",
-          "lat": 43.092744,
-          "lon": -89.382237,
-          "dist_to_existing_m": 849.0,
-          "is_new": true
-        },
-        {
-          "stop_id": "NEW_C18_6",
-          "lat": 43.091545,
-          "lon": -89.386875,
-          "dist_to_existing_m": 1063.5,
-          "is_new": true
-        },
-        {
-          "stop_id": "NEW_C18_7",
-          "lat": 43.090346,
-          "lon": -89.391512,
-          "dist_to_existing_m": 1226.7,
-          "is_new": true
-        },
-        {
-          "stop_id": "NEW_C18_8",
-          "lat": 43.089148,
-          "lon": -89.396149,
-          "dist_to_existing_m": 1294.0,
-          "is_new": true
-        },
-        {
-          "stop_id": "NEW_C18_9",
-          "lat": 43.087949,
-          "lon": -89.400786,
-          "dist_to_existing_m": 1338.6,
-          "is_new": true
-        },
-        {
-          "stop_id": "NEW_C18_10",
-          "lat": 43.08675,
-          "lon": -89.405424,
-          "dist_to_existing_m": 1133.0,
-          "is_new": true
-        },
-        {
-          "stop_id": "NEW_C18_11",
-          "lat": 43.085551,
-          "lon": -89.410061,
-          "dist_to_existing_m": 1019.0,
-          "is_new": true
-        },
-        {
-          "stop_id": "NEW_C18_12",
-          "lat": 43.084353,
-          "lon": -89.414698,
-          "dist_to_existing_m": 877.0,
-          "is_new": true
-        },
-        {
-          "stop_id": "NEW_C18_13",
-          "lat": 43.083154,
-          "lon": -89.419336,
-          "dist_to_existing_m": 738.7,
-          "is_new": true
-        },
-        {
-          "stop_id": "NEW_C18_14",
-          "lat": 43.081955,
-          "lon": -89.423973,
-          "dist_to_existing_m": 375.4,
+          "stop_id": "NEW_C22_9",
+          "lat": 43.096035,
+          "lon": -89.329341,
+          "dist_to_existing_m": 207.0,
           "is_new": false
         },
         {
-          "stop_id": "NEW_C18_15",
-          "lat": 43.080757,
-          "lon": -89.42861,
-          "dist_to_existing_m": 25.5,
+          "stop_id": "NEW_C22_10",
+          "lat": 43.09937,
+          "lon": -89.327509,
+          "dist_to_existing_m": 128.9,
+          "is_new": false
+        },
+        {
+          "stop_id": "NEW_C22_11",
+          "lat": 43.102704,
+          "lon": -89.325677,
+          "dist_to_existing_m": 502.5,
+          "is_new": true
+        },
+        {
+          "stop_id": "NEW_C22_12",
+          "lat": 43.106039,
+          "lon": -89.323845,
+          "dist_to_existing_m": 565.3,
+          "is_new": true
+        },
+        {
+          "stop_id": "NEW_C22_13",
+          "lat": 43.109374,
+          "lon": -89.322012,
+          "dist_to_existing_m": 601.0,
+          "is_new": true
+        },
+        {
+          "stop_id": "NEW_C22_14",
+          "lat": 43.112709,
+          "lon": -89.32018,
+          "dist_to_existing_m": 415.2,
+          "is_new": true
+        },
+        {
+          "stop_id": "NEW_C22_15",
+          "lat": 43.116043,
+          "lon": -89.318348,
+          "dist_to_existing_m": 24.4,
+          "is_new": false
+        },
+        {
+          "stop_id": "NEW_C22_16",
+          "lat": 43.119378,
+          "lon": -89.316516,
+          "dist_to_existing_m": 330.9,
+          "is_new": false
+        },
+        {
+          "stop_id": "NEW_C22_17",
+          "lat": 43.118102,
+          "lon": -89.319727,
+          "dist_to_existing_m": 33.8,
           "is_new": false
         }
       ],
       "coords": [
         [
-          43.096657,
-          -89.363804
+          43.069506,
+          -89.338238
         ],
         [
-          43.09633982080608,
-          -89.36832539827654
+          43.07273796012315,
+          -89.34038771364372
         ],
         [
-          43.095141105087606,
-          -89.37296269320186
+          43.07602677261532,
+          -89.3403340586523
         ],
         [
-          43.09394238936913,
-          -89.37759998812716
+          43.079361475223024,
+          -89.33850188777872
         ],
         [
-          43.09274367365066,
-          -89.38223728305248
+          43.08269617783073,
+          -89.33666971690512
         ],
         [
-          43.091544957932186,
-          -89.38687457797778
+          43.08603088043843,
+          -89.33483754603154
         ],
         [
-          43.09034624221371,
-          -89.39151187290308
+          43.08936558304613,
+          -89.33300537515794
         ],
         [
-          43.08914752649524,
-          -89.3961491678284
+          43.092700285653834,
+          -89.33117320428435
         ],
         [
-          43.087948810776766,
-          -89.4007864627537
+          43.096034988261536,
+          -89.32934103341076
         ],
         [
-          43.08675009505829,
-          -89.405423757679
+          43.09936969086924,
+          -89.32750886253717
         ],
         [
-          43.08555137933982,
-          -89.41006105260432
+          43.10270439347694,
+          -89.32567669166357
         ],
         [
-          43.084352663621345,
-          -89.41469834752962
+          43.10603909608464,
+          -89.32384452078999
         ],
         [
-          43.08315394790287,
-          -89.41933564245494
+          43.109373798692346,
+          -89.3220123499164
         ],
         [
-          43.0819552321844,
-          -89.42397293738024
+          43.11270850130005,
+          -89.32018017904281
         ],
         [
-          43.080756516465925,
-          -89.42861023230554
+          43.11604320390775,
+          -89.31834800816922
+        ],
+        [
+          43.11937790651545,
+          -89.31651583729563
+        ],
+        [
+          43.118101590890596,
+          -89.31972679683018
         ]
       ],
       "rank": 1,
       "corridor_id": "R1",
-      "gain": 44073.8,
-      "gain_per_vehicle": 14691.3,
-      "cost_per_1k_reached": 20420.0
+      "gain": 52649.1,
+      "gain_per_vehicle": 13162.3,
+      "cost_per_1k_reached": 22792.0
     }
   ],
   "all_candidates": [

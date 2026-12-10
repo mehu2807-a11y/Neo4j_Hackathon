@@ -1,4 +1,4 @@
-"""Full acceptance test suite T01..T16 (MODEL-SPEC.md §14).
+"""Full acceptance test suite T01..T16 (docs/MODEL-SPEC.md §14).
 
 Running pytest on this file executes T01..T16 and writes results/tests/T01..T16.txt and summary.json.
 """
@@ -295,9 +295,9 @@ def test_acceptance_suite_t01_to_t16(suite_ctx):
         ok = len(plan["chains"]) >= b["lb"] and sw == bf
         return ok, f"V={len(plan['chains'])} >= LB={b['lb']}, 200-trip sweep={sw} == brute={bf}"
 
-    # T05: Two solvers agree
+    # T05: Two solvers agree (reading arcs from Relate store)
     def t05():
-        fs = prepare_flow(ctx, cfg, cross_check=True)
+        fs = prepare_flow(ctx, cfg, cross_check=True, store_path=store_path, allow_in_memory=False)
         ok = fs.cross_check is not None and fs.matching.chains == fs.cross_check.chains
         return ok, f"network_simplex={fs.matching.chains} (cost={fs.matching.cost_centi}), assignment={fs.cross_check.chains}"
 
@@ -306,11 +306,11 @@ def test_acceptance_suite_t01_to_t16(suite_ctx):
         ok = float(metrics["ilp_gap_pct"]) <= 3.0
         return ok, f"slice={metrics['ilp_slice_trips']} trips, ilp_vehicles={metrics['ilp_vehicles']}, ilp_bound={metrics['ilp_bound']}, gap={metrics['ilp_gap_pct']}%"
 
-    # T07: Determinism
+    # T07: Determinism across Relate store retrieval & solve
     def t07():
-        fs2 = prepare_flow(ctx, cfg, cross_check=False)
+        fs2 = prepare_flow(ctx, cfg, cross_check=False, store_path=store_path, allow_in_memory=False)
         P = params_from_cfg(cfg)
-        rep2 = optimize_chains(ctx, P, fs2.chains, cfg)
+        rep2 = optimize_chains(ctx, P, fs2.chains, cfg, prebuilt_arcs=fs2.arcs)
         p2 = make_plan_dict(ctx, P, rep2, run_id="t07")
         r1 = simulate(plan, cfg)
         r2 = simulate(p2, cfg)
@@ -373,12 +373,12 @@ def test_acceptance_suite_t01_to_t16(suite_ctx):
         ok = len(d5k.trips) >= 4500 and elapsed < 300.0 and c_res["ok"]
         return ok, f"trips={len(d5k.trips)}, chains={len(p5k['chains'])}, elapsed={elapsed}s (<300s), legal={c_res['ok']}"
 
-    # T14: Rule price stable across 3 runs
+    # T14: Rule price stable across 3 runs using Relate-retrieved arcs
     def t14():
-        fs = prepare_flow(ctx, cfg, cross_check=False)
-        r1 = price_rules(ctx, fs.chains, cfg, plan)
-        r2 = price_rules(ctx, fs.chains, cfg, plan)
-        r3 = price_rules(ctx, fs.chains, cfg, plan)
+        fs = prepare_flow(ctx, cfg, cross_check=False, store_path=store_path, allow_in_memory=False)
+        r1 = price_rules(ctx, fs.chains, cfg, plan, prebuilt_arcs=fs.arcs)
+        r2 = price_rules(ctx, fs.chains, cfg, plan, prebuilt_arcs=fs.arcs)
+        r3 = price_rules(ctx, fs.chains, cfg, plan, prebuilt_arcs=fs.arcs)
         ok = r1 == r2 == r3
         return ok, f"prices={json.dumps([{k: x[k] for k in ('rule', 'cost_vehicles')} for x in r1])}"
 

@@ -1,3 +1,3 @@
 T15 PASS New process reopens .rl store with equal counts
 reopened subprocess: trips=1704, chains=152, coverage_uncovered=0
-(0.33 s)
+(0.69 s)

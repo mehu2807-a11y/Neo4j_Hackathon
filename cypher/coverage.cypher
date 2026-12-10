@@ -1,3 +1,4 @@
+// Verify 100% trip coverage via (:Trip)-[:RUNS_ON]->(:ServiceDay) and (:Chain)-[:CONTAINS]->(:Trip)
 MATCH (sd:ServiceDay)
 OPTIONAL MATCH (t:Trip)-[:RUNS_ON]->(sd)
 OPTIONAL MATCH (c:Chain {scenario: 'fleet_min', service_date: sd.date})-[:CONTAINS]->(t)

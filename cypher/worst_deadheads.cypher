@@ -1,3 +1,4 @@
+// Rank deadhead transitions along (:Chain)-[:CONTAINS]->(:Trip)
 MATCH (c:Chain {scenario: 'fleet_min'})-[rel:CONTAINS]->(t:Trip)
 WHERE rel.deadhead_km > 0
 RETURN c.id AS chain_id,

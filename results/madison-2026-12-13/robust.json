@@ -1,11 +1,11 @@
 {
   "spares_p95": 2,
-  "spares_mean": 0.87,
-  "broken_chain_pct": 2.007,
+  "spares_mean": 0.785,
+  "broken_chain_pct": 1.761,
   "n_sim": 200,
   "seed": 42,
   "delay_mu": 4.5,
   "delay_sigma": 0.6,
-  "connections": 749,
+  "connections": 748,
   "note": "delay model is an assumed lognormal distribution (not calibrated on AVL data)"
 }

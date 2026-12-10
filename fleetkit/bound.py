@@ -276,7 +276,83 @@ def _min_drive_hours_bound(
     return lb_trips_only, lb_hours, round(min_total_s / 3600.0, 2)
 
 
-def lower_bound(plan: dict[str, Any], lb_cover: int = 0) -> dict[str, Any]:
+def uncapped_path_cover_lb(trips: list[dict[str, Any]], params: dict[str, Any]) -> int:
+    """Standalone uncapped R6 maximum bipartite path-cover lower bound (no solver imports)."""
+    n = len(trips)
+    if n <= 1:
+        return n
+    if n > 2500:
+        return concurrency_sweep(trips)
+    try:
+        import numpy as np
+        from ortools.graph.python import min_cost_flow  # type: ignore
+    except Exception as exc:
+        _LOGGER.warning("bound: uncapped_path_cover fallback (%s)", exc)
+        return concurrency_sweep(trips)
+
+    tf = float(params.get("time_factor", 1.2))
+    spd = float(params.get("speed_kmh", 24.0))
+    min_lay = int(params.get("min_layover_s", 300))
+    max_dh_s = int(params.get("max_deadhead_s", 3600))
+
+    stop_keys: list[tuple[float, float, str, str]] = []
+    stop_map: dict[tuple[float, float, str, str], int] = {}
+    sa = np.zeros(n, dtype=np.int32)
+    sb = np.zeros(n, dtype=np.int32)
+    starts = np.zeros(n, dtype=np.int64)
+    ends = np.zeros(n, dtype=np.int64)
+    for i, t in enumerate(trips):
+        starts[i] = int(t["start_s"])
+        ends[i] = int(t["end_s"])
+        ka = (float(t["start_lat"]), float(t["start_lon"]), str(t.get("start_stop", "")), "")
+        kb = (float(t["end_lat"]), float(t["end_lon"]), str(t.get("end_stop", "")), "")
+        for arr, idx_v, key in ((sa, i, ka), (sb, i, kb)):
+            si = stop_map.get(key)
+            if si is None:
+                si = len(stop_keys)
+                stop_map[key] = si
+                stop_keys.append(key)
+            arr[idx_v] = si
+
+    ns = len(stop_keys)
+    dh_mat = np.zeros((ns, ns), dtype=np.int64)
+    for i in range(ns):
+        for j in range(ns):
+            if stop_keys[i][2] and stop_keys[i][2] == stop_keys[j][2]:
+                continue
+            km = _hav_km(stop_keys[i][0], stop_keys[i][1], stop_keys[j][0], stop_keys[j][1])
+            dh_mat[i, j] = 0 if km < 1e-6 else int(math.ceil((tf * km / spd) * 3600.0))
+
+    gap = starts[None, :] - ends[:, None]
+    dhs = dh_mat[sb[:, None], sa[None, :]]
+    feas = (gap >= dhs + min_lay) & (dhs <= max_dh_s)
+    ri, cj = np.where(feas)
+    keep = ri < cj
+    ri = ri[keep]
+    cj = cj[keep]
+
+    smcf = min_cost_flow.SimpleMinCostFlow()
+    src = 2 * n
+    snk = 2 * n + 1
+    big_u = 10_000_000
+    for i in range(n):
+        smcf.add_arc_with_capacity_and_unit_cost(src, i, 1, 0)
+        smcf.add_arc_with_capacity_and_unit_cost(n + i, snk, 1, 0)
+        smcf.add_arc_with_capacity_and_unit_cost(i, snk, 1, big_u)
+    for u, v in zip(ri.tolist(), cj.tolist()):
+        smcf.add_arc_with_capacity_and_unit_cost(int(u), n + int(v), 1, 0)
+    smcf.set_node_supply(src, n)
+    smcf.set_node_supply(snk, -n)
+    if smcf.solve() != smcf.OPTIMAL:
+        return concurrency_sweep(trips)
+    matched = sum(
+        1 for a in range(smcf.num_arcs())
+        if smcf.flow(a) > 0 and smcf.tail(a) < n and n <= smcf.head(a) < 2 * n
+    )
+    return n - matched
+
+
+def lower_bound(plan: dict[str, Any], lb_cover: int | None = None) -> dict[str, Any]:
     """Compute LB from plan.json independently of solver code."""
     params = plan["params"]
     dropped = set(plan.get("dropped_trip_ids", []))
@@ -303,6 +379,8 @@ def lower_bound(plan: dict[str, Any], lb_cover: int = 0) -> dict[str, Any]:
     lb_entry = 1 if unreachable > 0 else 0
 
     bound_warnings: list[str] = []
+    if lb_cover is None:
+        lb_cover = uncapped_path_cover_lb(trips, params)
     # Valid R5 driving-hours floor: trip duration + unavoidable depot/inter-trip deadhead under R6 & R5
     base_lb = max(conc + lb_entry, int(lb_cover))
     lb_hours_trips, lb_hours, min_total_drive_h = _min_drive_hours_bound(

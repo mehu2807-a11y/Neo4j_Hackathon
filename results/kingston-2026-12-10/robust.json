@@ -1,7 +1,7 @@
 {
   "spares_p95": 2,
-  "spares_mean": 1.15,
-  "broken_chain_pct": 3.022,
+  "spares_mean": 1.08,
+  "broken_chain_pct": 2.665,
   "n_sim": 200,
   "seed": 42,
   "delay_mu": 4.5,

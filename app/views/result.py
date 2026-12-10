@@ -67,6 +67,33 @@ def render_result_tab(
         )
     st.markdown(summary)
 
+    # Hero deterministic explanation card (all numbers read dynamically from metrics)
+    sd = m.get("scenario_detail") or {}
+    r_prices = sorted(
+        list(sd.get("rule_price") or []),
+        key=lambda r: (-int(r.get("cost_vehicles", 0)), str(r.get("rule", ""))),
+    )
+    top_r = r_prices[0] if r_prices else None
+    g_info = m.get("graph") or {}
+    arcs_st = int(g_info.get("arcs_store", (m.get("evidence") or {}).get("arcs", {}).get("arcs_kept", 0)))
+    hero_lines = [
+        f"**Why `{m.get('feed')}` on `{m.get('service_date')}` needs `{v}` vehicles (from `{m.get('trips_expanded')}` trips):**",
+        f"- **Lower bound decomposition:** concurrency floor `{m.get('vehicles_lb_concurrency')}`, "
+        f"R5+R6 driving-hours floor `{m.get('vehicles_lb_hours')}`, "
+        f"uncapped path-cover `{m.get('vehicles_lb_cover')}` -> combined LB **`{lb}`** (`+{max(0, v - lb)}` gap = `{gap:.2f}%`).",
+        f"- **Connected Relate context:** `{arcs_st:,}` stored `CAN_FOLLOW` edges (`source={g_info.get('source', 'relate')}`, pruning=`{g_info.get('pruning', 'none')}`).",
+    ]
+    if top_r and int(top_r.get("cost_vehicles", 0)) > 0:
+        hero_lines.append(
+            f"- **Hardest-binding rule:** **`{top_r['rule']}`** accounts for **`+{int(top_r['cost_vehicles'])} vehicles`** "
+            f"(~USD **{int(top_r['cost_usd_per_year']):,}/yr**, illustrative using configurable assumptions); relaxing it drops fleet to `{top_r['vehicles_without_rule']}`."
+        )
+    elif top_r:
+        hero_lines.append(
+            "- **Binding constraint mix:** peak-hour concurrency and joint R5/R2 interactions dominate any single relaxed rule (`max single-rule delta = 0`)."
+        )
+    st.info("\n".join(hero_lines))
+
     # Plain baseline table (zero charts on Result tab)
     import pandas as _pd
 

@@ -40,8 +40,8 @@ def _render_honesty_block(demand_source: str, added_flag: bool) -> None:
             else f"Using supplied `{demand_source}` demand weights; stop-level boarding validation still required. "
         )
         + "\n- **Headway is a choice, not a result:** Changing headway changes vehicle requirements mechanically.\n"
-        "- **Network design disclaimer:** FleetKit screens straight-line and feeder corridors "
-        "(selected greedily by demand per vehicle; no global optimality guarantee under budget constraints). A transit planner must still lay out "
+        "- **Network design disclaimer:** FleetKit screens straight-line and feeder corridors using exact CP-SAT subset selection "
+        "within the heuristic candidate corridor pool (optimal only within generated candidate corridors, not over all possible streets). A transit planner must still lay out "
         "curbside stops, lay-bys, signals, and turnarounds.\n"
         "- **Base fleet independence:** The main fleet number on the Result tab does **not** include these new routes "
         + ("(candidate scenario tested separately below)." if added_flag else "until you click **Add to plan**.")
@@ -172,10 +172,12 @@ def render_coverage_tab(bundle: dict[str, Any] | None) -> None:
     c4.metric("Vehicles added (vehicles)", f"{int(rts_m.get('vehicles_added', 0))}")
     c5.metric("Gain per vehicle (units/veh)", f"{float(rts_m.get('gain_per_vehicle', 0.0)):.1f}")
 
+    sel_m = rts_m.get("selection") or {}
     st.markdown(
         f"**{before_pct:.1f}%** of {demand_source} demand lies within **{walk_used} m** of a served stop today; "
         f"**{after_pct:.1f}%** after adding the top **{int(rts_m.get('chosen', 0))}** corridor(s) "
-        f"(selection method: `{rts_m.get('method', 'density_greedy')}`, no optimality guarantee claimed)."
+        f"(selection: `{sel_m.get('method', 'exact_cpsat')}`, status=`{sel_m.get('solver_status', '-')}`, "
+        f"optimal within candidate set=`{sel_m.get('optimal_within_candidate_set', False)}`)."
     )
 
     corridors = cov_res.get("corridors") or []

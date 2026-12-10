@@ -1,3 +1,4 @@
+// Rank longest solved vehicle duties on (:Chain {scenario: 'fleet_min'})
 MATCH (c:Chain {scenario: 'fleet_min'})
 RETURN c.id AS chain_id,
        c.service_date AS service_date,

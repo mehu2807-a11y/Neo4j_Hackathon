@@ -1,6 +1,6 @@
 # FleetKit Build Plan
 
-Source of truth: [MODEL-SPEC.md](MODEL-SPEC.md) v1.0 and [PROMPT-build.md](PROMPT-build.md).
+Source of truth: [docs/MODEL-SPEC.md](MODEL-SPEC.md) v1.0 and [docs/PROMPT-build.md](PROMPT-build.md).
 Target stack: Python 3.12 (`>=3.11`), Relate (`relate-db`) single-file `.rl` store, OR-Tools, NetworkX, SciPy, Pandas, NumPy, PyYAML, Pytest.
 
 | Phase | Work | Files Touched | Exit Condition |

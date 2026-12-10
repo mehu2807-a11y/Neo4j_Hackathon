@@ -1,6 +1,6 @@
 # DECISIONS
 
-Design decisions and documented adjustments against [MODEL-SPEC.md](MODEL-SPEC.md) and [PROMPT-build.md](PROMPT-build.md).
+Design decisions and documented adjustments against [docs/MODEL-SPEC.md](MODEL-SPEC.md) and [docs/PROMPT-build.md](PROMPT-build.md).
 Date: 2026-12-10.
 
 **D-01 Python 3.12 and `relate-db` dependency**

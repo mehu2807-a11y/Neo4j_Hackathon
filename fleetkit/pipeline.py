@@ -37,8 +37,10 @@ def run_single_date(
     persist_to_store: bool = True,
     feed_path: str | Path | None = None,
     coverage_params: dict[str, Any] | None = None,
+    use_relate_graph: bool = True,
 ) -> dict[str, Any]:
     """Run full pipeline for one store and service date, writing plan/check/bound/robust/metrics/report/csv."""
+    t_pipe0 = time.perf_counter()
     out_p = Path(out_dir)
     out_p.mkdir(parents=True, exist_ok=True)
     rid = run_id or out_p.name
@@ -46,6 +48,9 @@ def run_single_date(
     db = open_store(store_path)
     try:
         loaded = load_day_from_store(db, date_str)
+        from fleetkit.graphrepo import get_service_day_context
+
+        sd_ctx, _ = get_service_day_context(db, date_str)
     finally:
         db.close()
 
@@ -59,33 +64,43 @@ def run_single_date(
         cfg,
     )
 
-    fs = prepare_flow(ctx, cfg, cross_check=True)
+    fs = prepare_flow(
+        ctx,
+        cfg,
+        cross_check=True,
+        store_path=store_path if use_relate_graph else None,
+        allow_in_memory=not use_relate_graph,
+    )
     t_rep = time.perf_counter()
     P = params_from_cfg(cfg)
-    rep = optimize_chains(ctx, P, fs.chains, cfg)
+    rep = optimize_chains(ctx, P, fs.chains, cfg, prebuilt_arcs=fs.arcs)
     repair_s = time.perf_counter() - t_rep
 
     plan = make_plan_dict(ctx, P, rep, run_id=rid, scenario="fleet_min")
     chk = check_plan(plan, expected_rules=cfg.get("rules"))
 
-    # Full-day uncapped path cover bound
-    arcs_uncapped = build_arcs(ctx, max_wait_s=10**9)
-    lb_cover = arcs_uncapped.n - max_bipartite_matching(arcs_uncapped)
-    bound = lower_bound(plan, lb_cover=lb_cover)
+    # Standalone independent lower bound (never calls solver build_arcs)
+    bound = lower_bound(plan)
 
     rob = simulate(plan, cfg)
     p_hash = plan_hash(plan)
 
     deterministic = True
     if cfg.get("experiment", {}).get("determinism_recheck", True):
-        fs2 = prepare_flow(ctx, cfg, cross_check=False)
-        rep2 = optimize_chains(ctx, P, fs2.chains, cfg)
+        fs2 = prepare_flow(
+            ctx,
+            cfg,
+            cross_check=False,
+            store_path=store_path if use_relate_graph else None,
+            allow_in_memory=not use_relate_graph,
+        )
+        rep2 = optimize_chains(ctx, P, fs2.chains, cfg, prebuilt_arcs=fs2.arcs)
         p2 = make_plan_dict(ctx, P, rep2, run_id=rid, scenario="fleet_min")
         deterministic = (plan_hash(p2) == p_hash)
 
-    sl = exact_ilp_slice(ctx, cfg, warm_segments=rep.segments)
-    prices = price_rules(ctx, fs.chains, cfg, plan)
-    _, dc_res = scenario_depot_closed(ctx, fs.chains, cfg, plan, rid)
+    sl = exact_ilp_slice(ctx, cfg, warm_segments=rep.segments, prebuilt_arcs=fs.arcs)
+    prices = price_rules(ctx, fs.chains, cfg, plan, prebuilt_arcs=fs.arcs)
+    _, dc_res = scenario_depot_closed(ctx, fs.chains, cfg, plan, rid, prebuilt_arcs=fs.arcs)
     _, el_res = scenario_electric(ctx, fs.chains, cfg, plan, rid)
     _, ck_res = scenario_cut_k(ctx, cfg, plan, rid)
 
@@ -165,6 +180,23 @@ def run_single_date(
     }
 
     baseline_res = compute_baseline_audit(ctx, P, cfg)
+    gm = dict(fs.graph_meta or {})
+    total_pipe_s = round(time.perf_counter() - t_pipe0, 3)
+    arcs_solver_n = (info.get("arcs_solver") if "arcs_solver" in info else gm.get("arcs_store")) or len(fs.arcs.from_idx)
+    arcs_store_n = gm.get("arcs_store", len(fs.arcs.from_idx))
+    pruning_desc = info.get("graph_pruning") or ("none" if arcs_store_n == arcs_solver_n else f"pruned_to_{arcs_store_n}")
+    graph_info = {
+        "source": gm.get("source", "relate" if use_relate_graph else "in_memory_explicit"),
+        "arcs_solver": int(arcs_solver_n),
+        "arcs_store": int(arcs_store_n),
+        "pruning": pruning_desc,
+        "depot_access_edges": int(gm.get("depot_access_edges", 0)),
+        "depot_feasible_roundtrips": int(gm.get("depot_feasible_roundtrips", 0)),
+        "nodes_queried": int(gm.get("nodes_queried", 0)),
+        "rels_queried": int(gm.get("rels_queried", 0)),
+        "query_s": float(gm.get("query_s", fs.graph_seconds)),
+    }
+    evidence["graph"] = graph_info
     run_warnings: list[str] = []
     run_warnings.extend(bound.get("warnings") or [])
     if sl.warning:
@@ -197,6 +229,8 @@ def run_single_date(
         routes_res=cov_bundle["routes"],
         baseline_res=baseline_res,
         warnings_list=run_warnings,
+        graph_info=graph_info,
+        total_pipeline_s=total_pipe_s,
     )
 
     if persist_to_store:
@@ -280,6 +314,10 @@ def run_experiment(
             failures.append({"feed": f_spec, "date": "*", "error": str(exc)})
             continue
 
+        if store_path.exists():
+            # Rebuild cleanly during full experiment runs so deleted edge pages never bloat .rl > 100MB
+            store_path.unlink()
+
         for date_str in dates:
             rid = f"{zip_path.stem}-{date_str}"
             try:
@@ -294,10 +332,12 @@ def run_experiment(
                     cfg,
                 )
                 arcs = build_arcs(ctx)
+                # Persist 100% unpruned arcs for demo weekday / single-date stores; explicit top-30 for secondary multi-date archives (<100MB GitHub limit)
+                top_k = None if (len(dates) == 1 or date_str == "2026-12-10" or date_str == dates[0]) else 30
                 db = open_store(store_path)
                 try:
                     persist_ingest(db, data, cfg=cfg)
-                    persist_graph(db, ctx, arcs)
+                    gr_counts = persist_graph(db, ctx, arcs, top_k_store=top_k)
                 finally:
                     db.close()
 
@@ -314,6 +354,8 @@ def run_experiment(
                         "expanded_from_frequencies": data.expanded_from_frequencies,
                         "expected_from_frequencies": data.expected_from_frequencies,
                         "geometry_check": data.geometry_check,
+                        "arcs_solver": gr_counts["arcs_solver"],
+                        "graph_pruning": gr_counts["pruning"],
                     },
                     persist_to_store=True,
                     feed_path=zip_path,

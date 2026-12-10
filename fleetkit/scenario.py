@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fleetkit.check import check_plan
-from fleetkit.model import NetworkContext, arc_feasible_single, build_context
+from fleetkit.model import ArcSet, NetworkContext, arc_feasible_single, build_context
 from fleetkit.repair import BuiltChain, RepairResult, make_plan_dict, params_from_cfg, repair_all, try_build
 
 HUGE_VAL = 10**9
@@ -24,6 +24,7 @@ def price_rules(
     flow_chains: list[list[int]],
     cfg: dict[str, Any],
     base_plan: dict[str, Any],
+    prebuilt_arcs: ArcSet | None = None,
 ) -> list[dict[str, Any]]:
     """Relax one locked rule at a time over the same flow and record fleet/USD differences."""
     base_v = len(base_plan["chains"])
@@ -47,7 +48,7 @@ def price_rules(
             v_dp = len(pass1_net_merge(ctx, P_rel, dp_tups))
             b_tups = [(s.ids, s.deadhead_km, s.drive_s, s.depot_idx) for s in rep_from_base.segments]
             v_bm = len(pass1_net_merge(ctx, P_rel, b_tups))
-            opt_rel = optimize_chains(ctx, P_rel, base_trip_seqs, cfg, budget_s=2.0)
+            opt_rel = optimize_chains(ctx, P_rel, base_trip_seqs, cfg, budget_s=2.0, prebuilt_arcs=prebuilt_arcs)
             v_rel = min(v_rel, v_dp, v_bm, len(opt_rel.segments))
         diff = max(0, base_v - v_rel)
         reason = None
@@ -77,6 +78,7 @@ def scenario_depot_closed(
     base_plan: dict[str, Any],
     run_id: str,
     closed: str | None = None,
+    prebuilt_arcs: ArcSet | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Close one depot and re-solve with remaining depots (F15)."""
     target = closed or str(cfg["scenario"].get("closed_depot", "auto"))
@@ -100,7 +102,7 @@ def scenario_depot_closed(
     if len(ctx_sub.trips) <= 2500:
         from fleetkit.optimize import optimize_chains
 
-        rep = optimize_chains(ctx_sub, P, flow_chains, cfg, budget_s=4.0)
+        rep = optimize_chains(ctx_sub, P, flow_chains, cfg, budget_s=4.0, prebuilt_arcs=prebuilt_arcs)
     else:
         rep = repair_all(ctx_sub, P, flow_chains, policy=str(cfg["model"]["repair_policy"]))
     plan = make_plan_dict(ctx_sub, P, rep, run_id=run_id, scenario="depot_closed")

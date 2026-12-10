@@ -1,4 +1,4 @@
-# FleetKit configuration — MODEL-SPEC.md section 16 defaults.
+# FleetKit configuration — docs/MODEL-SPEC.md section 16 defaults.
 # Keys marked "locked" are policy values: the tuner must not change them.
 
 rules:                              # all locked

@@ -1,4 +1,4 @@
-"""FleetKit CLI matching MODEL-SPEC.md section 15 command contract."""
+"""FleetKit CLI matching docs/MODEL-SPEC.md section 15 command contract."""
 
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ def _cmd_graph(args: argparse.Namespace) -> int:
     print(
         f"[graph] trips={arcs.n}, pairs_examined={arcs.pairs_examined}, "
         f"arcs_kept={len(arcs.from_idx)}, persisted_can_follow={counts['can_follow']}, "
-        f"can_serve={counts['can_serve']}, build_s={arcs.build_seconds:.3f}"
+        f"depot_access={counts['depot_access']}, pruning={counts['pruning']}, build_s={arcs.build_seconds:.3f}"
     )
     pairs = deadhead_evidence_pairs(ctx, count=20)
     print(format_deadhead_table(pairs))
@@ -88,11 +88,11 @@ def _cmd_solve(args: argparse.Namespace) -> int:
             loaded["depots"],
             cfg,
         )
-        fs = prepare_flow(ctx, cfg, cross_check=True)
+        fs = prepare_flow(ctx, cfg, cross_check=True, db=db, allow_in_memory=False)
         P = params_from_cfg(cfg)
         from fleetkit.optimize import optimize_chains
 
-        rep = optimize_chains(ctx, P, fs.chains, cfg)
+        rep = optimize_chains(ctx, P, fs.chains, cfg, prebuilt_arcs=fs.arcs)
         out_dir = Path(args.out)
         out_dir.mkdir(parents=True, exist_ok=True)
         plan = make_plan_dict(ctx, P, rep, run_id=out_dir.name, scenario="fleet_min")
@@ -164,11 +164,11 @@ def _cmd_scenario(args: argparse.Namespace) -> int:
             loaded["depots"],
             cfg,
         )
-        fs = prepare_flow(ctx, cfg, cross_check=False)
+        fs = prepare_flow(ctx, cfg, cross_check=False, db=db, allow_in_memory=False)
         P = params_from_cfg(cfg)
         from fleetkit.optimize import optimize_chains
 
-        rep = optimize_chains(ctx, P, fs.chains, cfg)
+        rep = optimize_chains(ctx, P, fs.chains, cfg, prebuilt_arcs=fs.arcs)
         out_dir = Path(args.out)
         out_dir.mkdir(parents=True, exist_ok=True)
         run_id = out_dir.name
@@ -179,7 +179,7 @@ def _cmd_scenario(args: argparse.Namespace) -> int:
             persist_solution(db, base_plan)
             (out_dir / "scenario_fleet_min.json").write_text(json.dumps({"vehicles": len(base_plan["chains"])}, indent=2), encoding="utf-8")
         elif name == "rule_price":
-            prices = price_rules(ctx, fs.chains, cfg, base_plan)
+            prices = price_rules(ctx, fs.chains, cfg, base_plan, prebuilt_arcs=fs.arcs)
             persist_solution(db, base_plan, prices=prices)
             (out_dir / "scenario_rule_price.json").write_text(json.dumps(prices, indent=2), encoding="utf-8")
             print("[scenario rule_price]", prices)
@@ -189,7 +189,7 @@ def _cmd_scenario(args: argparse.Namespace) -> int:
             (out_dir / "scenario_cut_k.json").write_text(json.dumps(sc_res, indent=2), encoding="utf-8")
             print("[scenario cut_k]", sc_res["vehicles"], "dropped=", sc_res["dropped_trips"])
         elif name == "depot_closed":
-            sc_plan, sc_res = scenario_depot_closed(ctx, fs.chains, cfg, base_plan, run_id)
+            sc_plan, sc_res = scenario_depot_closed(ctx, fs.chains, cfg, base_plan, run_id, prebuilt_arcs=fs.arcs)
             persist_solution(db, sc_plan, scenarios_data=[{"name": "depot_closed", "changes": sc_res["closed_depot"], "result_vehicles": sc_res["vehicles"], "result_deadhead_km": sc_res["deadhead_km"]}])
             (out_dir / "scenario_depot_closed.json").write_text(json.dumps(sc_res, indent=2), encoding="utf-8")
             print("[scenario depot_closed]", sc_res)
@@ -312,6 +312,26 @@ def _cmd_routes(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_ask(args: argparse.Namespace) -> int:
+    from fleetkit.agent import ask_store, execute_readonly_cypher
+
+    db = open_store(args.store)
+    try:
+        if getattr(args, "cypher", None):
+            payload = execute_readonly_cypher(db, str(args.cypher), question=str(args.question))
+        else:
+            payload = ask_store(
+                db,
+                str(args.question),
+                date_str=getattr(args, "date", None),
+                scenario=str(getattr(args, "scenario", "fleet_min")),
+            )
+    finally:
+        db.close()
+    print(json.dumps(payload, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="fleetkit", description="FleetKit vehicle scheduling CLI")
     sub = p.add_subparsers(dest="command", required=True)
@@ -323,7 +343,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ing.add_argument("--config", default=None, help="Optional config.yaml")
     p_ing.set_defaults(func=_cmd_ingest)
 
-    p_gr = sub.add_parser("graph", help="Build CAN_FOLLOW and CAN_SERVE arcs in .rl store")
+    p_gr = sub.add_parser("graph", help="Build CAN_FOLLOW and DEPOT_ACCESS arcs in .rl store")
     p_gr.add_argument("--store", required=True, help="Path to .rl store")
     p_gr.add_argument("--date", required=True, help="Service date YYYY-MM-DD")
     p_gr.add_argument("--config", default=None, help="Optional config.yaml")
@@ -395,6 +415,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_rt.add_argument("--config", default="config.yaml", help="Path to config.yaml")
     p_rt.add_argument("--out", required=True, help="Output directory")
     p_rt.set_defaults(func=_cmd_routes)
+
+    p_ask = sub.add_parser("ask", help="Answer a planner question via read-only Cypher over Relate")
+    p_ask.add_argument("question", help="Natural-language planner question")
+    p_ask.add_argument("--store", default="stores/madison.rl", help="Path to Relate .rl store (default: stores/madison.rl)")
+    p_ask.add_argument("--date", default=None, help="Optional service date YYYY-MM-DD")
+    p_ask.add_argument("--scenario", default="fleet_min", help="Scenario name (default: fleet_min)")
+    p_ask.add_argument("--cypher", default=None, help="Optional explicit read-only Cypher statement (write clauses rejected)")
+    p_ask.set_defaults(func=_cmd_ask)
 
     return p
 

@@ -311,78 +311,162 @@ def persist_graph(
     db: relate.Connection,
     ctx: NetworkContext,
     arcs: ArcSet,
-    top_k_store: int = 35,
-) -> dict[str, int]:
-    """Persist (:Depot)-[:CAN_SERVE]->(:Trip) and (:Trip)-[:CAN_FOLLOW]->(:Trip) in Relate idempotently."""
+    top_k_store: int | None = None,
+) -> dict[str, Any]:
+    """Persist (:Depot)-[:DEPOT_ACCESS]->(:Trip) and (:Trip)-[:CAN_FOLLOW]->(:Trip) in Relate atomically."""
     date_str = ctx.service_date
-    # Remove previous CAN_SERVE / CAN_FOLLOW edges for this service_date
-    db.execute(
-        "MATCH (:Depot)-[r:CAN_SERVE]->(t:Trip {service_date: $date}) DELETE r",
-        {"date": date_str},
-    )
-    db.execute(
-        "MATCH (a:Trip {service_date: $date})-[r:CAN_FOLLOW]->(:Trip {service_date: $date}) DELETE r",
-        {"date": date_str},
-    )
+    rules_cfg = (ctx.cfg or {}).get("rules", {})
+    max_day_s = int(rules_cfg.get("max_drive_day_s", 32400))
+    range_km = float(rules_cfg.get("vehicle_range_km", 400.0))
+    req_dep = bool(rules_cfg.get("require_depot_start_end", True))
 
-    # Write CAN_SERVE edges from depots to every trip
-    can_serve_rows: list[dict[str, Any]] = []
+    compact = compact_arcs_for_store(arcs, top_k=top_k_store)
+    pruning_mode = "none" if len(compact.from_idx) == len(arcs.from_idx) else f"top_{top_k_store}_per_trip_plus_route_stop"
+
+    # Compute real pullout/pullin feasibility on every (:Depot)-[:DEPOT_ACCESS]->(:Trip)
+    depot_access_rows: list[dict[str, Any]] = []
     for di, depot in enumerate(ctx.depots):
         for ti, trip in enumerate(ctx.trips):
-            s_idx = int(ctx.trip_stop_a[ti])
-            can_serve_rows.append(
+            sa = int(ctx.trip_stop_a[ti])
+            sb = int(ctx.trip_stop_b[ti])
+            po_s = int(ctx.depot_s[di, sa])
+            po_km = round(float(ctx.depot_km[di, sa]), 4)
+            pi_s = int(ctx.depot_s[di, sb])
+            pi_km = round(float(ctx.depot_km[di, sb]), 4)
+            t_dur = int(trip.end_s) - int(trip.start_s)
+            t_km = float(trip.km)
+            po_ok = (not req_dep) or (
+                (int(trip.start_s) - po_s >= 0)
+                and (po_s + t_dur <= max_day_s)
+                and (po_km + t_km <= range_km + 1e-6)
+            )
+            pi_ok = (not req_dep) or (
+                (t_dur + pi_s <= max_day_s)
+                and (t_km + pi_km <= range_km + 1e-6)
+            )
+            rt_ok = (not req_dep) or (
+                po_ok
+                and pi_ok
+                and (po_s + t_dur + pi_s <= max_day_s)
+                and (po_km + t_km + pi_km <= range_km + 1e-6)
+            )
+            depot_access_rows.append(
                 {
                     "depot_id": depot.id,
                     "trip_key": f"{date_str}::{trip.id}",
-                    "dh_s": int(ctx.depot_s[di, s_idx]),
-                    "dh_km": round(float(ctx.depot_km[di, s_idx]), 4),
+                    "dh_s": po_s,
+                    "dh_km": po_km,
+                    "pullin_s": pi_s,
+                    "pullin_km": pi_km,
+                    "pullout_ok": bool(po_ok),
+                    "pullin_ok": bool(pi_ok),
+                    "feasible_roundtrip": bool(rt_ok),
                 }
             )
-    for batch in _batched(can_serve_rows, 3000):
-        db.execute(
-            """
-            UNWIND $rows AS r
-            MATCH (d:Depot {id: r.depot_id}), (t:Trip {key: r.trip_key})
-            CREATE (d)-[:CAN_SERVE {deadhead_s: r.dh_s, deadhead_km: r.dh_km}]->(t)
-            """,
-            {"rows": batch},
-        )
 
-    compact = compact_arcs_for_store(arcs, top_k=top_k_store)
     can_follow_rows = [
         {
             "a": f"{date_str}::{ctx.trips[int(u)].id}",
             "b": f"{date_str}::{ctx.trips[int(v)].id}",
             "dh_s": int(dhs),
             "dh_km": round(float(dhk), 4),
+            "gap_s": int(ctx.trips[int(v)].start_s) - int(ctx.trips[int(u)].end_s),
             "same_route": bool(sr),
             "same_stop": bool(ss),
+            "feasible": True,
+            "cost_centi": int(cost_c),
+            "candidate_version": 2,
         }
-        for u, v, dhs, dhk, sr, ss in zip(
+        for u, v, dhs, dhk, sr, ss, cost_c in zip(
             compact.from_idx.tolist(),
             compact.to_idx.tolist(),
             compact.dh_s.tolist(),
             compact.dh_km.tolist(),
             compact.same_route.tolist(),
             compact.same_stop.tolist(),
+            compact.cost_centi.tolist(),
         )
     ]
-    for batch in _batched(can_follow_rows, 5000):
+
+    # Use per-batch autocommit for large edge tables to prevent >100 MB WAL/delta page bloat in .rl files
+    prev_ac = db.autocommit
+    db.autocommit = True
+    try:
+        # Remove previous DEPOT_ACCESS (or legacy CAN_SERVE) and CAN_FOLLOW edges for this service_date
+        db.execute(
+            "MATCH (:Depot)-[r:DEPOT_ACCESS]->(t:Trip {service_date: $date}) DELETE r",
+            {"date": date_str},
+        )
+        db.execute(
+            "MATCH (:Depot)-[r:CAN_SERVE]->(t:Trip {service_date: $date}) DELETE r",
+            {"date": date_str},
+        )
+        db.execute(
+            "MATCH (a:Trip {service_date: $date})-[r:CAN_FOLLOW]->(:Trip {service_date: $date}) DELETE r",
+            {"date": date_str},
+        )
+
+        for batch in _batched(depot_access_rows, 3000):
+            db.execute(
+                """
+                UNWIND $rows AS r
+                MATCH (d:Depot {id: r.depot_id}), (t:Trip {key: r.trip_key})
+                CREATE (d)-[:DEPOT_ACCESS {
+                    deadhead_s: r.dh_s,
+                    deadhead_km: r.dh_km,
+                    pullin_s: r.pullin_s,
+                    pullin_km: r.pullin_km,
+                    pullout_ok: r.pullout_ok,
+                    pullin_ok: r.pullin_ok,
+                    feasible_roundtrip: r.feasible_roundtrip
+                }]->(t)
+                """,
+                {"rows": batch},
+            )
+
+        for batch in _batched(can_follow_rows, 5000):
+            db.execute(
+                """
+                UNWIND $rows AS r
+                MATCH (a:Trip {key: r.a}), (b:Trip {key: r.b})
+                CREATE (a)-[:CAN_FOLLOW {
+                    deadhead_s: r.dh_s,
+                    deadhead_km: r.dh_km,
+                    gap_s: r.gap_s,
+                    same_route: r.same_route,
+                    same_stop: r.same_stop,
+                    feasible: r.feasible,
+                    cost_centi: r.cost_centi,
+                    candidate_version: r.candidate_version
+                }]->(b)
+                """,
+                {"rows": batch},
+            )
+
         db.execute(
             """
-            UNWIND $rows AS r
-            MATCH (a:Trip {key: r.a}), (b:Trip {key: r.b})
-            CREATE (a)-[:CAN_FOLLOW {
-                deadhead_s: r.dh_s,
-                deadhead_km: r.dh_km,
-                same_route: r.same_route,
-                same_stop: r.same_stop
-            }]->(b)
+            MATCH (sd:ServiceDay {date: $date})
+            SET sd.graph_built = true,
+                sd.arcs_solver = $arcs_solver,
+                sd.arcs_store = $arcs_store,
+                sd.pruning = $pruning
             """,
-            {"rows": batch},
+            {
+                "date": date_str,
+                "arcs_solver": int(len(arcs.from_idx)),
+                "arcs_store": int(len(can_follow_rows)),
+                "pruning": pruning_mode,
+            },
         )
-    db.commit()
-    return {"can_serve": len(can_serve_rows), "can_follow": len(can_follow_rows)}
+    finally:
+        db.autocommit = prev_ac
+
+    return {
+        "depot_access": len(depot_access_rows),
+        "can_follow": len(can_follow_rows),
+        "arcs_solver": len(arcs.from_idx),
+        "pruning": pruning_mode,
+    }
 
 
 def persist_solution(
@@ -391,7 +475,26 @@ def persist_solution(
     prices: list[dict[str, Any]] | None = None,
     scenarios_data: list[dict[str, Any]] | None = None,
 ) -> None:
-    """Persist (:Chain), [:CONTAINS], (:Rule)-[:BINDS]->(:Chain), and (:Scenario)-[:PRODUCES]->(:Chain) in Relate."""
+    """Persist (:Chain), [:CONTAINS], (:Rule)-[:BINDS]->(:Chain), and (:Scenario)-[:PRODUCES]->(:Chain) atomically in Relate."""
+    prev_ac = db.autocommit
+    db.autocommit = False
+    try:
+        _persist_solution_impl(db, plan, prices=prices, scenarios_data=scenarios_data)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.autocommit = prev_ac
+
+
+def _persist_solution_impl(
+    db: relate.Connection,
+    plan: dict[str, Any],
+    prices: list[dict[str, Any]] | None = None,
+    scenarios_data: list[dict[str, Any]] | None = None,
+) -> None:
+    """Transactional inner body for persisting chains, traces, rules, and scenario edges."""
     date_str = str(plan["service_date"])
     run_id = str(plan["run_id"])
     scen_name = str(plan.get("scenario", "fleet_min"))
@@ -580,5 +683,3 @@ def persist_solution(
                     "dh": sc.get("result_deadhead_km"),
                 },
             )
-
-    db.commit()

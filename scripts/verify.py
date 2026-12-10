@@ -55,17 +55,24 @@ def main(argv: list[str] | None = None) -> int:
         print("[gate]   summary.json MISSING -> FAIL")
         all_ok = False
 
-    # 2. Phase unit tests, hardening tests, baseline tests, coverage property tests, and Streamlit AppTest suite
+    # 2. Phase unit tests, hardening tests, baseline tests, graph repo, agent, coverage, and Streamlit AppTest suite
     for label, path in [
         ("pytest_unit_phases", "tests/test_p*.py"),
         ("pytest_baseline", "tests/test_baseline.py"),
         ("pytest_hardening", "tests/test_hardening_*.py"),
+        ("pytest_graph_repo", "tests/test_graph_repo.py"),
+        ("pytest_agent", "tests/test_agent.py"),
         ("pytest_coverage", "tests/test_coverage.py"),
         ("pytest_app", "tests/test_app.py"),
     ]:
         targets = [str(p) for p in sorted((ROOT / "tests").glob(Path(path).name))]
         if targets:
             all_ok &= _run([py, "-m", "pytest", "-q", *targets], label)
+
+    # 2b. Verify committed Relate stores with live Cypher invariant checks (uses isolated temp copy)
+    vstore_script = ROOT / "scripts" / "verify_store.py"
+    if vstore_script.exists():
+        all_ok &= _run([py, str(vstore_script)], "verify_relate_stores")
 
     # 3. Fresh fleetkit experiment run (never clobbers committed results/ unless requested)
     if not args.skip_experiment:
