@@ -88,7 +88,7 @@ print(db.execute("MATCH (:Trip {service_date: $d})-[r:CAN_FOLLOW]->() RETURN cou
 db.close()
 ```
 
-The second query returns the same arc count as the "used by solver" column below. Tests: `make test`; the full gate suite with a fresh solve: `make verify` (it writes only to a temp directory and fails if docs drift from `results/*/metrics.json`).
+The second query returns the same arc count as the "read by solver" column below. Tests: `make test`; the full gate suite with a fresh solve: `make verify` (it writes only to a temp directory and fails if docs drift from `results/*/metrics.json`).
 
 ## Where the data lives
 

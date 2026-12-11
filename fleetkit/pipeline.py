@@ -98,8 +98,11 @@ def run_single_date(
         p2 = make_plan_dict(ctx, P, rep2, run_id=rid, scenario="fleet_min")
         deterministic = (plan_hash(p2) == p_hash)
 
-    sl = exact_ilp_slice(ctx, cfg, warm_segments=rep.segments, prebuilt_arcs=fs.arcs)
-    ilp_rows = ilp_slice_table(ctx, cfg, warm_segments=rep.segments, prebuilt_arcs=fs.arcs, dense=sl)
+    arcs_complete = (ingest_info or {}).get("graph_pruning", "none") == "none"
+    sl = exact_ilp_slice(ctx, cfg, warm_segments=rep.segments, prebuilt_arcs=fs.arcs, arcs_complete=arcs_complete)
+    ilp_rows = ilp_slice_table(
+        ctx, cfg, warm_segments=rep.segments, prebuilt_arcs=fs.arcs, dense=sl, arcs_complete=arcs_complete
+    )
     prices = price_rules(ctx, fs.chains, cfg, plan, prebuilt_arcs=fs.arcs)
     _, dc_res = scenario_depot_closed(ctx, fs.chains, cfg, plan, rid, prebuilt_arcs=fs.arcs)
     _, el_res = scenario_electric(ctx, fs.chains, cfg, plan, rid)
@@ -193,6 +196,8 @@ def run_single_date(
         "source": gm.get("source", "relate" if use_relate_graph else "in_memory_explicit"),
         "arcs_solver": int(arcs_solver_n),
         "arcs_store": int(arcs_store_n),
+        "arcs_used": int(len(fs.arcs.from_idx)),
+        "arcs_full_legal": int(arcs_solver_n),
         "pruning": pruning_desc,
         "depot_access_edges": int(gm.get("depot_access_edges", 0)),
         "depot_feasible_roundtrips": int(gm.get("depot_feasible_roundtrips", 0)),

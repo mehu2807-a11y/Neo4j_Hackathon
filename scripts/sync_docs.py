@@ -51,7 +51,7 @@ def _price_of(m: dict[str, Any], rule: str) -> int | None:
 
 def block_benchmarks(runs: list[dict[str, Any]]) -> str:
     lines = [
-        "| Run | Trips | FleetKit vehicles | Lower bound | Gap to bound | Band (internal) | Published `block_id` groups | Operator groups chained under R1-R12 | Saved vs chained groups | Deadhead share | `CAN_FOLLOW` in store = used by solver | Legal (independent checker) |",
+        "| Run | Trips | FleetKit vehicles | Lower bound | Gap to bound | Band (internal) | Published `block_id` groups | Operator groups chained under R1-R12 | Saved vs chained groups | Deadhead share | `CAN_FOLLOW` read by solver from Relate / all legal links | Legal (independent checker) |",
         "| --- | ---: | ---: | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | :---: |",
     ]
     for m in runs:
@@ -61,7 +61,7 @@ def block_benchmarks(runs: list[dict[str, Any]]) -> str:
             f"| `{m['run_id']}` | {int(m['trips_expanded']):,} | **{int(m['chains'])}** | {int(m['vehicles_lb'])} | "
             f"{float(m['gap_pct']):.2f}% | {m.get('band')} | {base.get('blocks', 'n/a')} | {base.get('operator_vehicles', 'n/a')} | "
             f"{m.get('vehicles_saved', 'n/a')} | {float(m.get('deadhead_ratio', 0.0)) * 100.0:.2f}% | "
-            f"{int(gr.get('arcs_store', 0)):,} = {int(gr.get('arcs_solver', 0)):,} (`{gr.get('pruning', 'n/a')}`) | "
+            f"{int(gr.get('arcs_used', gr.get('arcs_store', 0))):,} / {int(gr.get('arcs_full_legal', gr.get('arcs_solver', 0))):,} (`{gr.get('pruning', 'n/a')}`) | "
             f"{'yes' if m.get('legal') else 'NO'} |"
         )
     return "\n".join(lines)
@@ -128,7 +128,7 @@ def block_findings(wk: dict[str, Any], sat: dict[str, Any], king: dict[str, Any]
         f"{_pct(cov.get('stop_access_share'))}. The best corridor set ({rts.get('chosen')} corridor, +{rts.get('vehicles_added')} vehicles, "
         f"exact CP-SAT over {rts.get('candidates')} candidates) lifts it to {_pct(rts.get('coverage_share_after'))}, "
         f"{rts.get('gain_per_vehicle')} residents per added vehicle.",
-        f"- **Graph is the candidate source:** the solver read {int(gr.get('arcs_solver', 0)):,} `CAN_FOLLOW` edges from Relate "
+        f"- **Graph is the candidate source:** the solver read {int(gr.get('arcs_used', gr.get('arcs_store', 0))):,} `CAN_FOLLOW` edges from Relate "
         f"(store holds {int(gr.get('arcs_store', 0)):,}, pruning `{gr.get('pruning')}`), {int(gr.get('depot_access_edges', 0)):,} "
         f"`DEPOT_ACCESS` edges, query time {gr.get('query_s')} s.",
     ]

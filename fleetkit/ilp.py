@@ -95,6 +95,7 @@ def exact_ilp_slice(
     indices: list[int] | None = None,
     label: str = "dense_largest_routes",
     use_hint: bool = True,
+    arcs_complete: bool = True,
 ) -> SliceResult:
     """Solve an exact OR-Tools CP-SAT model on a <=ilp_trip_cap slice with rules R1..R11."""
     trip_cap = int(cfg["model"]["ilp_trip_cap"])
@@ -107,28 +108,11 @@ def exact_ilp_slice(
         used_routes = sorted({ctx.trips[i].route_id for i in idx})
     n = len(idx)
 
-    # Fast-path flow + repair on the exact same slice (projected from Relate prebuilt_arcs when available)
-    if prebuilt_arcs is not None:
-        g2l_map = {gi: li for li, gi in enumerate(idx)}
-        idx_mask_arr = np.zeros(prebuilt_arcs.n, dtype=bool)
-        idx_mask_arr[idx] = True
-        in_slice = idx_mask_arr[prebuilt_arcs.from_idx] & idx_mask_arr[prebuilt_arcs.to_idx]
-        sub_u = np.array([g2l_map[int(u)] for u in prebuilt_arcs.from_idx[in_slice].tolist()], dtype=np.int32)
-        sub_v = np.array([g2l_map[int(v)] for v in prebuilt_arcs.to_idx[in_slice].tolist()], dtype=np.int32)
-        arcs = ArcSet(
-            n=n,
-            from_idx=sub_u,
-            to_idx=sub_v,
-            cost_centi=prebuilt_arcs.cost_centi[in_slice],
-            dh_s=prebuilt_arcs.dh_s[in_slice],
-            dh_km=prebuilt_arcs.dh_km[in_slice],
-            same_route=prebuilt_arcs.same_route[in_slice],
-            same_stop=prebuilt_arcs.same_stop[in_slice],
-            pairs_examined=int(n * (n - 1) // 2),
-            build_seconds=0.0,
-        )
-    else:
-        arcs = build_arcs(ctx, trip_indices=idx)
+    # The exact check must see every legal transition inside the slice (no top-k pruning, no 3 h wait
+    # window), otherwise its path-cover cut and CP-SAT bound would describe a restricted network, not the
+    # rules. The slice is small, so its full arc set is rebuilt here; the plan itself still uses Relate arcs.
+    # (prebuilt_arcs / arcs_complete are kept for call compatibility.)
+    arcs = build_arcs(ctx, trip_indices=idx, max_wait_s=10**9)
     matching = solve_min_cost_flow(arcs)
     chains_sub = chains_from_matching(matching.next_idx)
     local_chains = [[idx[x] for x in ch] for ch in chains_sub]
@@ -435,6 +419,7 @@ def ilp_slice_table(
     warm_segments: list[BuiltChain] | None = None,
     prebuilt_arcs: ArcSet | None = None,
     dense: SliceResult | None = None,
+    arcs_complete: bool = True,
 ) -> list[dict[str, Any]]:
     """Three exact checks: dense largest routes (hinted), seeded random 10% (no hint), worst routes (no hint).
 
@@ -446,13 +431,14 @@ def ilp_slice_table(
 
     cap = min(int(cfg["model"]["ilp_trip_cap"]), 200)
     rows: list[SliceResult] = []
-    rows.append(dense if dense is not None else exact_ilp_slice(ctx, cfg, warm_segments=warm_segments, prebuilt_arcs=prebuilt_arcs))
+    rows.append(dense if dense is not None else exact_ilp_slice(ctx, cfg, warm_segments=warm_segments, prebuilt_arcs=prebuilt_arcs, arcs_complete=arcs_complete))
     rng = _random.Random(int(cfg["sim"]["seed"]))
     k = min(cap, max(20, int(round(0.10 * len(ctx.trips)))))
     rand_idx = sorted(rng.sample(range(len(ctx.trips)), k)) if len(ctx.trips) > k else list(range(len(ctx.trips)))
     rows.append(
         exact_ilp_slice(
-            ctx, cfg, warm_segments=None, prebuilt_arcs=prebuilt_arcs, indices=rand_idx, label="random_10pct_seed42", use_hint=False
+            ctx, cfg, warm_segments=None, prebuilt_arcs=prebuilt_arcs, indices=rand_idx, label="random_10pct_seed42", use_hint=False,
+            arcs_complete=arcs_complete,
         )
     )
     rows.append(
@@ -464,6 +450,7 @@ def ilp_slice_table(
             indices=_worst_route_indices(ctx, warm_segments, cap),
             label="worst_deadhead_routes",
             use_hint=False,
+            arcs_complete=arcs_complete,
         )
     )
     total = max(1, len(ctx.trips))
@@ -480,6 +467,7 @@ def ilp_slice_table(
             "cpsat_bound": r.ilp_bound,
             "gap_to_bound_pct": r.gap_to_bound_pct,
             "seconds": r.solve_seconds,
+            "arc_set": "all legal transitions in the slice (R6+R11, deadhead <= max_deadhead_s)",
         }
         for r in rows
     ]
