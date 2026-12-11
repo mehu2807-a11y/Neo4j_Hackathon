@@ -38,6 +38,12 @@ def _usd(m: dict[str, Any], vehicles: int) -> str:
     return f"${int(vehicles) * int(cost):,}/yr (illustrative: {int(cost):,} USD per vehicle-year, editable in the app)"
 
 
+def _cost_per_vehicle() -> int:
+    import yaml
+
+    return int((yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8")) or {}).get("cost", {}).get("vehicle_year_usd", 300000))
+
+
 def _prices(m: dict[str, Any]) -> list[dict[str, Any]]:
     return list((m.get("scenario_detail") or {}).get("rule_price") or [])
 
@@ -51,17 +57,18 @@ def _price_of(m: dict[str, Any], rule: str) -> int | None:
 
 def block_benchmarks(runs: list[dict[str, Any]]) -> str:
     lines = [
-        "| Run | Trips | FleetKit vehicles | Lower bound | Gap to bound | Band (internal) | Published `block_id` groups | Operator groups chained under R1-R12 | Saved vs chained groups | Deadhead share | `CAN_FOLLOW` read by solver from Relate / all legal links | Legal (independent checker) |",
-        "| --- | ---: | ---: | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | :---: |",
+        "| City and service day | Trips | Buses needed (FleetKit) | Proven lower bound | Gap to bound | Operator's published runs, chained under the same rules | Buses saved | Deadhead share | `CAN_FOLLOW` links read from Relate | Passes independent checker |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |",
     ]
     for m in runs:
         base = m.get("baseline") or {}
         gr = m.get("graph") or {}
+        label = f"{str(m.get('feed', '')).title()}, {str(m.get('day_type', '')).title()} {m.get('service_date', '')}"
         lines.append(
-            f"| `{m['run_id']}` | {int(m['trips_expanded']):,} | **{int(m['chains'])}** | {int(m['vehicles_lb'])} | "
-            f"{float(m['gap_pct']):.2f}% | {m.get('band')} | {base.get('blocks', 'n/a')} | {base.get('operator_vehicles', 'n/a')} | "
-            f"{m.get('vehicles_saved', 'n/a')} | {float(m.get('deadhead_ratio', 0.0)) * 100.0:.2f}% | "
-            f"{int(gr.get('arcs_used', gr.get('arcs_store', 0))):,} / {int(gr.get('arcs_full_legal', gr.get('arcs_solver', 0))):,} (`{gr.get('pruning', 'n/a')}`) | "
+            f"| {label} | {int(m['trips_expanded']):,} | **{int(m['chains'])}** | {int(m['vehicles_lb'])} | "
+            f"{float(m['gap_pct']):.1f}% | {base.get('operator_vehicles', 'n/a')} | "
+            f"{m.get('vehicles_saved', 'n/a')} | {float(m.get('deadhead_ratio', 0.0)) * 100.0:.1f}% | "
+            f"{int(gr.get('arcs_used', gr.get('arcs_store', 0))):,} | "
             f"{'yes' if m.get('legal') else 'NO'} |"
         )
     return "\n".join(lines)
@@ -69,23 +76,23 @@ def block_benchmarks(runs: list[dict[str, Any]]) -> str:
 
 def block_rules(wk: dict[str, Any], king: dict[str, Any]) -> str:
     lines = [
-        "| Rule relaxed (one at a time, Madison weekday) | Vehicles without the rule | Vehicles the rule costs | Illustrative cost |",
+        "| Rule relaxed (Madison weekday) | Buses without the rule | Buses the rule costs | Illustrative yearly cost |",
         "| --- | ---: | ---: | --- |",
     ]
     for p in sorted(_prices(wk), key=lambda r: (-int(r.get("cost_vehicles", 0)), str(r.get("rule")))):
         lines.append(
-            f"| {p['rule']} | {p.get('vehicles_without_rule')} | **{int(p.get('cost_vehicles', 0))}** | {_usd(wk, int(p.get('cost_vehicles', 0)))} |"
+            f"| {p['rule']} | {p.get('vehicles_without_rule')} | **{int(p.get('cost_vehicles', 0))}** | ${int(p.get('cost_vehicles', 0)) * _cost_per_vehicle():,} |"
         )
     kp = ", ".join(f"{p['rule']}={int(p.get('cost_vehicles', 0))}" for p in _prices(king))
     lines.append("")
-    lines.append(f"Kingston weekday, same method: {kp} vehicles.")
+    lines.append(f"Kingston weekday, same method: {kp} buses. Costs assume ${_cost_per_vehicle():,} per bus-year (`config.yaml`, editable in the app).")
     return "\n".join(lines)
 
 
 def block_exact(wk: dict[str, Any]) -> str:
     rows = wk.get("ilp_slices") or []
     lines = [
-        "| Slice (Madison weekday) | Trips | Share of day | Hinted with plan | CP-SAT status | Heuristic | Proven bound (CP-SAT, or the valid cut if UNKNOWN) | Gap to bound | Seconds |",
+        "| Slice of the Madison weekday | Trips | Share of day | Warm-started with the plan | CP-SAT status | FleetKit buses | Proven bound | Gap | Seconds |",
         "| --- | ---: | ---: | :---: | --- | ---: | ---: | ---: | ---: |",
     ]
     for r in rows:
