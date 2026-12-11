@@ -4,6 +4,17 @@
 
 > Topics: `relate`, `relate-neo4j-hackathon` · Python 3.12 (3.13 also tested) · Relate mode: single-file embedded `.rl` (`relate-db==1.6.0`) · MIT licence
 
+## Hackathon checklist: where each item is
+
+| Requirement | Where it is in this repo |
+| --- | --- |
+| Project description: the use case, and what connects to what | [Use case](#use-case) and [How it uses Relate](#how-it-uses-relate) (graph model and architecture diagrams) |
+| Public GitHub repo with a README on how to set up and use it | this README: [60-second quickstart](#60-second-quickstart) |
+| GitHub topic `relate` (plus `relate-neo4j-hackathon`) | set on the repo's About panel |
+| Persistent Relate store judges can inspect | single files [`stores/madison.rl`](stores/madison.rl) and [`stores/kingston.rl`](stores/kingston.rl); inspect with `python scripts/verify_store.py` or `python scripts/explore.py` |
+| Working code with Relate actually running | `fleetkit/` (pipeline reads its candidate links from Relate via `cypher/`), `app/` (Streamlit), `tests/` (CI runs on every push) |
+| Demo video, 1-2 minutes | linked on the Devpost submission |
+
 ## Use case
 
 **Problem.** A transit scheduler must cover every trip in the timetable with as few buses as possible while drivers' safety and union rules hold (driving limits, breaks, duty spread, recovery time, depot returns). Spreadsheets and black-box optimizers give a number but not the reason, so nobody can say what a rule costs or what breaks when a depot closes.
@@ -159,7 +170,6 @@ Exact CP-SAT checks cover 3 slices (519 trip-slots, up to 11.7% of the day each)
 | false 1-1/e greedy guarantee, silent `except: pass` | removed; fallbacks logged into `metrics.json["warnings"]` | `tests/test_hardening_t1.py` |
 | `make verify` overwrote committed stores | experiment writes to temp dirs | `scripts/verify.py` |
 
-Full list with old and new numbers: [docs/REVIEW.md](docs/REVIEW.md).
 
 ## Known limits
 
@@ -175,4 +185,4 @@ Full list with old and new numbers: [docs/REVIEW.md](docs/REVIEW.md).
 
 ## Tools, AI assistance, provenance
 
-Built with AI coding assistants (Antigravity for the first build; Claude Code for this hardening pass), checked by the tests and the independent checker above. Code: MIT ([LICENSE](LICENSE)). GTFS data belongs to City of Madison Metro Transit and City of Kingston (open licences); population data is US Census (public domain), see [data/SOURCES.md](data/SOURCES.md). Deeper docs: [docs/ALGORITHMS.md](docs/ALGORITHMS.md), [docs/MODEL-SPEC.md](docs/MODEL-SPEC.md), [docs/DECISIONS.md](docs/DECISIONS.md), [DEMO_SCRIPT.md](DEMO_SCRIPT.md), [AGENT_DEMO.md](AGENT_DEMO.md).
+Built with AI coding assistants (Antigravity for the first build; Claude Code for this hardening pass), checked by the tests and the independent checker above. Code: MIT ([LICENSE](LICENSE)). GTFS data belongs to City of Madison Metro Transit and City of Kingston (open licences); population data is US Census (public domain), see [data/SOURCES.md](data/SOURCES.md). Deeper docs: [docs/ALGORITHMS.md](docs/ALGORITHMS.md), [docs/MODEL-SPEC.md](docs/MODEL-SPEC.md), [docs/DECISIONS.md](docs/DECISIONS.md), [AGENT_DEMO.md](AGENT_DEMO.md).

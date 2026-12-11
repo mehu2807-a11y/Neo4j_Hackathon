@@ -144,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
         rel = p.relative_to(ROOT).as_posix()
         if (
             rel.startswith(("results/", "stores/", "runs/", ".venv/", ".pytest_cache/", ".git/"))
-            or rel in ("AUDIT.md", "docs/FIXPLAN.md", "docs/REVIEW.md", "scripts/verify.py")
+            or rel in ("AUDIT.md", "scripts/verify.py")
         ):
             continue
         txt = p.read_text(encoding="utf-8", errors="ignore")

@@ -1,6 +1,6 @@
 # DECISIONS
 
-Design decisions and documented adjustments against [docs/MODEL-SPEC.md](MODEL-SPEC.md) and [docs/PROMPT-build.md](PROMPT-build.md).
+Design decisions and documented adjustments against [docs/MODEL-SPEC.md](MODEL-SPEC.md).
 Date: 2026-12-10.
 
 **D-01 Python 3.12 and `relate-db` dependency**
@@ -42,7 +42,7 @@ Date: 2026-12-10.
 - In the `electric` scenario (`F16`), when a vehicle has consumed at least `electric.charge_start_fraction` of its `electric.range_km` battery and the layover gap accommodates `stop -> depot + charge_min + depot -> next_stop + min_layover_s`, a depot recharge leg is inserted and resets remaining battery range so energy is never negative.
 
 **D-09 Legacy Next.js / PostgreSQL build removed**
-- A prior sandbox build created TypeScript/Next.js/PostgreSQL scaffolding (`src/`, `package.json`, etc.) when Python, OR-Tools, and Relate were unavailable. That non-spec stack was replaced with the canonical Python + Relate `.rl` + OR-Tools CLI architecture specified in §15 and `PROMPT-build.md`.
+- A prior sandbox build created TypeScript/Next.js/PostgreSQL scaffolding (`src/`, `package.json`, etc.) when Python, OR-Tools, and Relate were unavailable. That non-spec stack was replaced with the canonical Python + Relate `.rl` + OR-Tools CLI architecture specified in §15 of the model spec.
 
 **D-10 Flow fast-path solver and large-timetable compaction**
 - `flow.py` implements `solve_min_cost_flow` via OR-Tools `SimpleMinCostFlow` (network min-cost flow), `solve_networkx_flow` (`networkx.min_cost_flow`), and `solve_assignment` (`scipy.optimize.linear_sum_assignment`). Using C++-backed `SimpleMinCostFlow` as the default fast path matches `networkx.min_cost_flow` and `linear_sum_assignment` exactly while meeting the `<300s` budget on 5,000+ trips (`T13`, 8.34s).

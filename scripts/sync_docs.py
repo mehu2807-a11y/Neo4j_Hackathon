@@ -1,4 +1,4 @@
-"""Fill (or check) the marked number blocks in README.md, DEVPOST_SUBMISSION.md and docs/REVIEW.md
+"""Fill (or check) the marked number blocks in README.md
 from results/*/metrics.json. Every number in those blocks comes from a metrics file; `make verify`
 runs this with --check and fails if any block is stale.
 """
@@ -188,10 +188,8 @@ def sync_docs(check_only: bool = False) -> int:
         "RULES": block_rules(wk, king),
         "EXACT": block_exact(wk),
         "FINDINGS": block_findings(wk, sat, king),
-        "DEVPOST_METRICS": block_devpost(wk, king),
-        "REVIEW_NOW": block_review(wk, runs),
     }
-    targets = [ROOT / "README.md", ROOT / "DEVPOST_SUBMISSION.md", ROOT / "docs" / "REVIEW.md"]
+    targets = [ROOT / "README.md"]
     stale: list[str] = []
     for path in targets:
         if not path.exists():

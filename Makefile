@@ -1,7 +1,7 @@
 PYTHON ?= $(shell if [ -x .venv/Scripts/python.exe ]; then echo .venv/Scripts/python.exe; elif [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python; fi)
 STREAMLIT ?= $(shell if [ -x .venv/Scripts/streamlit.exe ]; then echo .venv/Scripts/streamlit.exe; elif [ -x .venv/bin/streamlit ]; then echo .venv/bin/streamlit; else echo streamlit; fi)
 
-.PHONY: setup demo test verify explore rebuild sync-docs demo-beats
+.PHONY: setup demo test verify explore rebuild sync-docs
 
 setup:
 	python -m venv .venv
@@ -29,5 +29,3 @@ rebuild:
 sync-docs:
 	$(PYTHON) scripts/sync_docs.py
 
-demo-beats:
-	$(PYTHON) scripts/demo_beats.py all
