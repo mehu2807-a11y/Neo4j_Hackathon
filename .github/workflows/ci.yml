@@ -31,4 +31,4 @@ jobs:
 
       - name: Run unit, graph, agent, coverage, baseline, and Streamlit UI tests
         run: |
-          pytest -v tests/test_p1_ingest.py tests/test_p2_geometry.py tests/test_p3_flow.py tests/test_p4_rules.py tests/test_p5_bound_ilp.py tests/test_baseline.py tests/test_hardening_t1.py tests/test_graph_repo.py tests/test_agent.py tests/test_coverage.py tests/test_app.py
+          pytest -v tests/test_p1_ingest.py tests/test_p2_geometry.py tests/test_p3_flow.py tests/test_p4_rules.py tests/test_p5_bound_ilp.py tests/test_baseline.py tests/test_hardening_t1.py tests/test_graph_repo.py tests/test_agent.py tests/test_coverage.py tests/test_app.py tests/test_determinism_rules.py

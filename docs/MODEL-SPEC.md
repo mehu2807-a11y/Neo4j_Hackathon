@@ -255,6 +255,14 @@ Each rule has an ID, a plain sentence, a value, and a place it is enforced. Valu
 | R7 | A vehicle covers at most its range in a day | 400 km | repair |
 | R8 | A chain must return to its own depot | true | repair |
 | R9 | No chain moves a vehicle between two depots | true | repair |
+| R10 | Duty spread (pull-out start to pull-in end) is at most 13 hours | 46800 s (`max_spread_s`) | fast_eval, scan_items, ILP slice, spread-window bound, check.py |
+| R11 | Recovery time at the terminus after each trip, on top of the R6 margin (next departure >= arrival + deadhead + R6 + R11) | 300 s (`recovery_s`) | arc build, fast_eval, scan_items, bound, check.py |
+| R12 | Optional meal-break window: a duty that spans the whole window takes a break of at least R4 length inside it | off (`break_window_len_s: 0`, start 39600 s) | fast_eval, scan_items, check.py (not in the ILP slice) |
+
+R10-R12 were added in **model_version 2** (hardening pass, 2026-12-11). The locked-rule gate now covers
+all twelve rules: `locked_rule_diffs()` compares every `rules.*` key with the defaults, and `metrics.json`
+records `locked_rules_hash` (SHA-256 of the rules block plus `model_version`). A chain here is one bus with one
+driver duty; the model has no mid-day relief, so R10 limits the bus day as well.
 
 ### 8.2 Soft rules (cost, not validity)
 

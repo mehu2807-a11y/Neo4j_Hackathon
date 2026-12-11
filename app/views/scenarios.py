@@ -153,6 +153,11 @@ def render_scenarios_tab(bundle: dict[str, Any] | None) -> None:
     st.subheader("Scenario comparison")
     st.caption("All USD figures are illustrative, using configurable cost assumptions ($300,000/veh-yr, $35/driver-hr, $0.45/km defaults).")
     st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
+    st.warning(
+        "**Electric scenario limitation:** charging plans are built with the rule-repair path (`repair_all`), "
+        "not the full optimizer used for the base plan, so the electric fleet is pessimistic (an upper estimate). "
+        "Fleet-cut 'rider weight' is a stop-density proxy, not measured ridership."
+    )
 
     st.info(
         f"**Fleet-cut & disruption trace (`cut_k={ck.get('k', 0)}`):** "

@@ -1,34 +1,24 @@
-# FleetKit — Transit Fleet Scheduling, Rule Pricing & Route Coverage on Relate
+# FleetKit: why does this timetable need N buses, and which rule is to blame?
 
-**Pitch:** FleetKit connects GTFS transit timetables, depot geometry, driver/vehicle rules, delay simulation, and unserved-demand corridors inside an embedded **Relate** graph to explain fleet size, price rules, and test disruptions.
+**One-line pitch:** FleetKit loads a city's bus timetable into an embedded **Relate** graph, builds every legal "this trip can follow that trip" link, finds a small legal fleet from those links, and lets a planner ask the graph *why* each bus, rule and depot matters.
 
-> **GitHub Topics:** `relate` `relate-neo4j-hackathon` | **Python:** `3.12` (`.python-version`) | **Mode:** Single-file embedded `.rl` (`relate-db==1.6.0`)
+> Topics: `relate`, `relate-neo4j-hackathon` · Python 3.12 (3.13 also tested) · Relate mode: single-file embedded `.rl` (`relate-db==1.6.0`) · MIT licence
 
----
+## Use case
 
-## 1. Use Case
+**Problem.** A transit scheduler must cover every trip in the timetable with as few buses as possible while drivers' safety and union rules hold (driving limits, breaks, duty spread, recovery time, depot returns). Spreadsheets and black-box optimizers give a number but not the reason, so nobody can say what a rule costs or what breaks when a depot closes.
 
-Public transit schedulers, municipal finance officers, and council analysts struggle with separate spreadsheets and opaque optimizers that cannot explain **why a timetable needs `N` buses**, **what each union/safety rule costs**, **which trips fail when a depot closes**, or **where demand lacks stop access**.
+**Who benefits.** Transit schedulers (a legal fleet plus duty sheets), finance staff (what each rule costs in vehicles), and councils (where residents are far from service).
 
-Connecting GTFS entities, spatial-temporal `CAN_FOLLOW` links, depot pullout/pullin feasibility (`DEPOT_ACCESS`), solved vehicle duties (`CONTAINS`), rule bottlenecks (`BINDS`), and what-if `Scenario` subgraphs in one property graph lets every stakeholder trace any vehicle count back to physical stops, rules, and trips.
+**Relationships that matter.** Trip → Trip `CAN_FOLLOW` (a bus can deadhead and still make the next departure), Depot → Trip `DEPOT_ACCESS` (pull-out/pull-in time and feasibility), Chain → Trip `CONTAINS` (a vehicle's day), Rule → Chain `BINDS` (which rule holds a duty back), Scenario → Chain `PRODUCES` (what-if plans side by side).
 
----
+## How it uses Relate
 
-## 2. How FleetKit Uses Relate (`relate-db`)
+**Mode:** single file (`.rl`), embedded in the Python process (`relate.connect("stores/madison.rl")`). No server, account, port or key.
 
-- **Mode:** Single-file embedded `.rl` stores (`stores/madison.rl` ~84 MB, `stores/kingston.rl` ~72 MB) queried in-process via `relate.connect()`. Zero external server, cloud account, or API key required.
-- **Why this mode:** Ships complete transit context inside the repo so judges and planners can open `.rl` stores cleanly from a fresh clone; supports atomic multi-scenario updates (`autocommit=False` / `commit` / `rollback`) and direct PyArrow retrieval (`to_df()`).
-- **What the graph models & actual architecture:**
+**Why this mode:** judges and planners get the whole connected context in one file that ships with the repo, opens from a fresh clone, and can be copied and changed safely; explicit transactions keep each what-if scenario atomic.
 
-```mermaid
-flowchart LR
-  GTFS["GTFS zip"] -->|"fleetkit.ingest"| Ingest["Nodes: Trip, Stop, Route, Depot, ServiceDay"]
-  Ingest -->|"fleetkit.graph"| Relate["Relate .rl store (CAN_FOLLOW, DEPOT_ACCESS)"]
-  Relate -->|"graphrepo.py (chunked Cypher to ArcSet)"| Solver["flow.py and optimize.py"]
-  Solver -->|"plan.json"| Checker["check.py (standalone checker)"]
-  Checker -->|"Autocommit=False tx"| Scenarios["Relate Chain, BINDS, Scenario"]
-  Relate -->|"graphrepo.py"| UI["10-tab Streamlit UI + Connected Context"]
-```
+**What the graph models** (labels and types read from the committed store):
 
 ```mermaid
 erDiagram
@@ -37,94 +27,122 @@ erDiagram
   Trip }o--|| Route : ON_ROUTE
   Trip }o--|| Stop : STARTS_AT
   Trip }o--|| Stop : ENDS_AT
-  Depot ||--o{ Trip : DEPOT_ACCESS
   Trip ||--o{ Trip : CAN_FOLLOW
+  Depot ||--o{ Trip : DEPOT_ACCESS
   Chain ||--o{ Trip : CONTAINS
   Scenario ||--o{ Chain : PRODUCES
   Rule ||--o{ Chain : BINDS
 ```
 
-### Relate Features Used / Not Used
+**Architecture as implemented:**
 
-| Relate Feature | Used? | Why / How |
-| --- | --- | --- |
-| Embedded `.rl` + Cypher 25 | **Yes** | Core timetable, `CAN_FOLLOW`, `DEPOT_ACCESS`, chains, rules, scenarios (`cypher/*.cypher`) |
-| PyArrow `Cursor.to_df()` / dict rows | **Yes** | Chunked graph-to-`ArcSet` solver retrieval without in-memory rebuild (`fleetkit/graphrepo.py`) |
-| Explicit transactions (`commit`/`rollback`) | **Yes** | Atomic scenario persistence (`persist_solution`); rollback prevents partial state |
-| Static classifier (`db.classify()`) | **Yes** | Read-only Cypher safety guard on `fleetkit ask` (`fleetkit/agent.py`) |
-| Agent skill / MCP (`relate skill`) | **Optional** | CLI/MCP integration guide documented in [AGENT_DEMO.md](AGENT_DEMO.md) |
-| Vector similarity search | **No** | Entities use exact stop IDs, Haversine distances, and integer seconds |
-| Bolt / HTTP server / WASM | **No** | Pure local embedded execution + Python OR-Tools backend (zero network ports) |
-
----
-
-## 3. 60-Second Quickstart (`Python 3.12`)
-
-Works on Windows (`powershell` / `.venv\Scripts\...`) and Linux/macOS (`source .venv/bin/activate`).
-
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-pip install -e . --no-deps
-
-# 1. Launch 10-tab Streamlit demo (instant precomputed run + live Relate Context Explorer)
-streamlit run app/main.py -- --demo
-
-# 2. Verify committed Relate stores and run copy-paste parameterized Cypher ($scenario)
-python scripts/verify_store.py
-python -c "import relate; db=relate.connect('stores/madison.rl'); print(db.execute(open('cypher/fleet_size.cypher').read(), {'scenario':'fleet_min'}).fetchall()); db.close()"
-
-# 3. Ask the deterministic Cypher agent or run full verification gates
-fleetkit ask "Which rule costs the most vehicles?" --store stores/madison.rl --date 2026-12-10
-python scripts/verify.py
+```mermaid
+flowchart LR
+  GTFS["GTFS zip"] --> Ingest["fleetkit.ingest"]
+  Ingest --> Store["Relate .rl store<br/>Trip, Stop, Route, Depot, ServiceDay"]
+  Store -->|"fleetkit.graph writes CAN_FOLLOW, DEPOT_ACCESS"| Store
+  Store -->|"cypher/can_follow_arcs.cypher<br/>cypher/depot_access_arcs.cypher"| Opt["flow.py + optimize.py<br/>(OR-Tools, NumPy)"]
+  Opt --> Check["check.py<br/>independent R1-R12 checker"]
+  Check -->|"one transaction per scenario"| Store2["Chain, Rule-BINDS, Scenario-PRODUCES"]
+  Store2 --> UI["Streamlit app, fleetkit ask,<br/>scripts/explore.py"]
 ```
 
----
+The optimizer gets its candidate links **only** from Relate: `tests/test_graph_repo.py` makes the in-memory arc builder raise and the pipeline still succeeds, and a parity test compares the graph path with the old in-memory path. If the stored edges were built under different rules, retrieval refuses to run (`Stale CAN_FOLLOW edges`) instead of silently rebuilding them in Python.
 
-## 4. Where Data Lives
+### Relate features used and not used
 
-- `data/feeds/` — Public GTFS archives (`madison.zip`, `kingston.zip`); see [data/SOURCES.md](data/SOURCES.md).
-- `stores/madison.rl` (Weekday `2026-12-10` 100% unpruned arcs; Sat/Sun top-30 archives to stay < 100 MB) and `stores/kingston.rl` (100% unpruned). Rebuild with `make rebuild`; `make verify` runs isolated store copies cleanly.
-- `runs/demo-madison-weekday/` — Bundled fast-load UI run artifacts.
+| Feature | Used? | Where / why |
+| --- | --- | --- |
+| Embedded single-file `.rl` + Cypher | Yes | all reads and writes; 25+ named queries in `cypher/` |
+| Parameters (`$date`, `$scenario`, `$trip_id` …) | Yes | every query in `cypher/` |
+| Explicit transactions (`autocommit=False`, `commit`, `rollback`) | Yes | `persist_solution`: a scenario's chains, rule edges and `Scenario` node commit together |
+| Columnar results (`Cursor.to_df()`) | Yes | candidate arcs stream straight into NumPy (`fleetkit/graphrepo.py`) |
+| Statement classifier (`Connection.classify`) | Yes | read-only guard for `fleetkit ask --cypher` (`fleetkit/agent.py`) |
+| Agent skill / MCP | Optional, documented | [AGENT_DEMO.md](AGENT_DEMO.md); FleetKit itself needs no LLM |
+| Vector search | No | stops and trips are matched by exact ids, times and distances; nothing here is a similarity question |
+| Bolt / HTTP server | No | single-file mode needs no server; nothing to expose |
+| WASM | No | the app is Python (Streamlit); no browser-side store needed |
 
----
+## 60-second quickstart
 
-## 5. Findings (Auto-Synced from `results/*/metrics.json`)
+Python 3.12 (`.python-version`; 3.13.2 also tested on Windows 11). Linux/macOS: `source .venv/bin/activate`; Windows: `.venv\Scripts\activate`.
+
+```bash
+git clone https://github.com/mehu2807-a11y/Neo4j_Hackathon.git && cd Neo4j_Hackathon
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -e . --no-deps   # --no-deps: requirements.txt already pins every dependency
+
+python scripts/verify_store.py            # open both .rl stores, count labels/types, run graph invariants (seconds)
+python scripts/explore.py                 # run the documented cypher/ queries with readable output
+fleetkit ask "Which rule costs the most vehicles?" --store stores/madison.rl --date 2026-12-10
+streamlit run app/main.py -- --demo       # app opens on the precomputed Madison weekday run
+```
+
+One Cypher query you can paste (`$scenario` is the plan name; `fleet_min` is the main plan):
+
+```python
+import relate
+db = relate.connect("stores/madison.rl")
+print(db.execute(open("cypher/fleet_size.cypher").read(), {"scenario": "fleet_min"}).fetchall())
+print(db.execute("MATCH (:Trip {service_date: $d})-[r:CAN_FOLLOW]->() RETURN count(r) AS arcs", {"d": "2026-12-10"}).fetchall())
+db.close()
+```
+
+The second query returns the same arc count as the "used by solver" column below. Tests: `make test`; the full gate suite with a fresh solve: `make verify` (it writes only to a temp directory and fails if docs drift from `results/*/metrics.json`).
+
+## Where the data lives
+
+- `stores/madison.rl`, `stores/kingston.rl`: the persistent Relate stores (timetable, `CAN_FOLLOW`, `DEPOT_ACCESS`, chains, rules, scenarios). Built by `make rebuild` from the GTFS zips; each file stays under GitHub's 100 MB limit (Madison weekend dates keep the top 30 links per trip; the weekday and Kingston keep all of them, see the table).
+- `data/feeds/`: GTFS zips (Madison Metro, Kingston Transit); `data/demand/`: 2020 Census block population for Madison. Provenance and licences: [data/SOURCES.md](data/SOURCES.md).
+- `results/<feed>-<date>/`: plan, independent check, lower bound, metrics, report and duty-sheet CSV for each run. `runs/demo-madison-weekday/`: the copy the app opens in demo mode.
+
+## Findings (regenerated by `make sync-docs` from `results/*/metrics.json`)
+
+Rules R1-R12 (R10 13 h duty spread, R11 5 min recovery, R12 optional meal window) are defined in [docs/MODEL-SPEC.md](docs/MODEL-SPEC.md). A "vehicle" here is one bus with one driver duty: the model has no mid-day driver relief, so R10 limits the whole vehicle day.
 
 <!-- BEGIN_SYNC:BENCHMARKS -->
-| Run | Trips | Vehicles (`V`) | Run groups (`block_id`) | Operator chained (`operator_vehicles`) | Saved vs chained operator | Lower bound (`LB`) | Gap (`%`) | Deadhead (`km` / `%`) | Stored `CAN_FOLLOW` | Diagnostic Band |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| `madison-2026-12-10` | 1,704 | **152** | 211 | **191** | **39** | **143** | **6.29%** | 2,696.0 km (**9.55%**) | 480,696 (`none`) | B |
-| `madison-2026-12-12` | 943 | **83** | 79 | **91** | **8** | **77** | **7.79%** | 1,279.0 km (**7.47%**) | 32,677 (`top_30_per_trip_plus_route_stop`) | B |
-| `madison-2026-12-13` | 819 | **71** | 62 | **77** | **6** | **65** | **9.23%** | 1,135.3 km (**7.77%**) | 26,638 (`top_30_per_trip_plus_route_stop`) | C |
-| `kingston-2026-12-10` | 1,485 | **91** | 103 | **178** | **87** | **85** | **7.06%** | 808.5 km (**4.58%**) | 408,294 (`none`) | B |
 <!-- END_SYNC:BENCHMARKS -->
 
 <!-- BEGIN_SYNC:FINDINGS -->
-- **Hardest-binding rule (`madison-2026-12-10`):** **`R5`** costs **`10 vehicles`** (~**$3,000,000/yr**, illustrative using configurable assumptions); relaxing all single rules shows R2=5, R5=10. On `kingston-2026-12-10`, R5 costs 3, R3 costs 0, and R2 costs 1 vehicles.
-- **Honest operator baseline audit:** Madison weekday lists 211 distinct GTFS `block_id` run groups (max 125 concurrent). Legally chaining those groups under R1–R8 requires **191** vehicles (`operator_vehicles`), versus **152** for FleetKit (**39 vehicles saved**). On Saturday, chaining the 79 raw run groups requires **91** vehicles vs FleetKit's **83**.
-- **Depot closure & fleet-cut resilience (`madison-2026-12-10`):** Closing depot `D2` requires **173 vehicles** (+21, deadhead 6205.5 km, legal=True). Cutting 5 vehicles rescues 8 trips and leaves 43 trips dropped (1.014% rider weight).
-- **Relate graph parity & exact corridor screening (`madison-2026-12-10`):** Relate retrieves `480,696` `CAN_FOLLOW` edges (`source=relate`, `pruning=none`). Screening (`proxy` demand, 400 m walk): `77.51%` before -> `78.17%` after choosing `1` corridor(s) via exact CP-SAT (`optimal_within_candidate_set=True`).
 <!-- END_SYNC:FINDINGS -->
 
----
+**What each rule costs** (vehicles saved if that one rule alone were dropped; prices are illustrative):
 
-## 6. What Changed After Review
+<!-- BEGIN_SYNC:RULES -->
+<!-- END_SYNC:RULES -->
 
-| Finding | Resolution Summary |
-| --- | --- |
-| Inflated block-as-vehicle capital savings | Added [fleetkit/baseline.py](fleetkit/baseline.py) chaining raw `block_id` run groups under `R1–R8` (`operator_vehicles`) + **Baseline audit** tab |
-| Unverified knapsack coverage bound | Removed unverified heuristic approximation claim; replaced greedy selector with exact binary CP-SAT `(x_c, y_g)` over candidate corridors |
-| Relate bypassed by in-memory `build_arcs` | Refactored `prepare_flow`/`optimize`/`ilp` to consume Relate `CAN_FOLLOW` + `DEPOT_ACCESS`; proven by anti-bypass & parity tests |
-| Silent `except Exception: pass` fallbacks | Logged traceable warnings into `metrics.json["warnings"]` and UI Quality tab; enforced `b0.legal` + `check.py --config` lock |
-| Unexplained geometry / Kingston `0` rule prices | Documented 10% spherical vs GTFS shape tolerance; re-solved relaxed rules cleanly; labeled `USD` assumptions & `score_v1` diagnostics |
+**How exact is it?** The plan is not claimed optimal. It is reported as "within X% of a valid lower bound under R1-R12". Exact CP-SAT checks run on three slices:
 
----
+<!-- BEGIN_SYNC:EXACT -->
+<!-- END_SYNC:EXACT -->
 
-## 7. Known Limits & Disclosures
+## What changed after review
 
-- **Optimization scope:** Metaheuristic schedule optimizer + CP-SAT slice check; never claimed globally optimal across full-day schedules. Wall-clock tuning budgets (Phases 8+) remain future work until deterministic work counters replace remaining time budgets.
-- **Data assumptions:** Demand coverage uses **stop-density proxy** (`Proxy` red banner shown) when no census/passenger CSV is supplied. Garage coordinates default to inferred earliest/latest endpoints unless edited in UI. Dollar & CO2 rates (`$300k/veh-yr`, `$35/hr`, `$0.45/km`) are illustrative assumptions.
-- **Agent scope:** `fleetkit ask` deterministically routes 6 planner question patterns to read-only Cypher (unrelated questions return `supported: false` cleanly).
-- **AI & Tooling disclosure:** Built with AI coding assistance (`Antigravity`) iterating from [docs/MODEL-SPEC.md](docs/MODEL-SPEC.md), validated by deterministic test gates (`pytest`, independent `check.py`, live Cypher verification). Licenses: code under `MIT` ([LICENSE](LICENSE)); GTFS feeds belong to their respective agencies ([data/SOURCES.md](data/SOURCES.md)). Deeper docs: [docs/ALGORITHMS.md](docs/ALGORITHMS.md), [docs/DECISIONS.md](docs/DECISIONS.md), [docs/FIXPLAN.md](docs/FIXPLAN.md).
+| Review finding | Now | Proof |
+| --- | --- | --- |
+| `block_id` groups were counted as vehicles ("-59") | groups are chained under the same rules (`operator_vehicles`); Baseline audit tab | `fleetkit/baseline.py`, `tests/test_baseline.py` |
+| optimizer rebuilt arcs in Python | arcs come from Relate; stale edges refused; anti-bypass + parity tests | `fleetkit/graphrepo.py`, `tests/test_graph_repo.py` |
+| only the 9 h cap modelled | R10 spread, R11 recovery, R12 meal window, also in the independent checker | `tests/test_determinism_rules.py` |
+| wall-clock exits made plans machine-dependent | integer work counters + CP-SAT deterministic time; 3x-slow-clock and two-hash-seed tests | `tests/test_determinism_rules.py` |
+| one hinted "0.0% ILP gap" | three slices, two unhinted, gap to CP-SAT's proven bound | table above |
+| "coverage" was a stop-density proxy | 2020 Census block population for Madison; proxy kept only as `stop_access_share` | `data/SOURCES.md` |
+| false 1-1/e greedy guarantee, silent `except: pass` | removed; fallbacks logged into `metrics.json["warnings"]` | `tests/test_hardening_t1.py` |
+| `make verify` overwrote committed stores | experiment writes to temp dirs | `scripts/verify.py` |
+
+Full list with old and new numbers: [docs/REVIEW.md](docs/REVIEW.md).
+
+## Known limits
+
+- **Not optimal, and the gap is wide on weekdays.** R10 is the binding rule and the search is a heuristic; the lower bound ignores driving and spread together, so the true optimum is somewhere between the bound and the plan.
+- **No driver relief.** Real operators swap drivers mid-route, so one bus can run longer than 13 h. FleetKit's vehicle count is therefore a *driver-duty* count and is not directly comparable with an operator's published bus count.
+- **Operator baseline is our construction.** `operator_vehicles` chains the published `block_id` groups under FleetKit's rules; it is not the agency's real fleet.
+- **R12 is not in the exact slice model** (it is off by default). **R11 rule price is a floor**: relaxing it reuses the stricter stored arcs.
+- **Electric scenario** uses the repair path (`repair_all`), not the full optimizer, so its fleet is pessimistic.
+- **Kingston coverage uses the stop-density proxy** (red banner; reported as `stop_access_share`). Demand for the fleet-cut "rider weight" is also a proxy, never measured ridership.
+- **Deadheads use straight-line distance × 1.2 at 24 km/h**, not a road network. Madison weekend stores keep only the top 30 links per trip.
+- **Only two feeds.** A third untouched test feed (MODEL-SPEC 12.1) was not added. Bands A/B/C and `score_v1` are internal diagnostics, not external validation.
+- **Dollar figures are illustrative** (`config.yaml` → `cost`, editable in the app).
+
+## Tools, AI assistance, provenance
+
+Built with AI coding assistants (Antigravity for the first build; Claude Code for this hardening pass), checked by the tests and the independent checker above. Code: MIT ([LICENSE](LICENSE)). GTFS data belongs to City of Madison Metro Transit and City of Kingston (open licences); population data is US Census (public domain), see [data/SOURCES.md](data/SOURCES.md). Deeper docs: [docs/ALGORITHMS.md](docs/ALGORITHMS.md), [docs/MODEL-SPEC.md](docs/MODEL-SPEC.md), [docs/DECISIONS.md](docs/DECISIONS.md), [DEMO_SCRIPT.md](DEMO_SCRIPT.md), [AGENT_DEMO.md](AGENT_DEMO.md).

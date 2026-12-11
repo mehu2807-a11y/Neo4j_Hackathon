@@ -279,4 +279,30 @@ def test_madison_store_copy_parity_and_anti_bypass(tmp_path: Path, monkeypatch: 
     assert fs_rel.graph_meta is not None
     assert fs_rel.graph_meta["source"] == "relate"
     assert fs_rel.graph_meta["arcs_store"] == len(arcs.from_idx)
-    assert fs_rel.matching.chains == 134
+    # Parity: the Relate path gives the same minimum path cover as the in-memory arcs it stored.
+    from fleetkit.flow import chains_from_matching, solve_min_cost_flow
+
+    assert fs_rel.matching.chains == solve_min_cost_flow(arcs).chains
+    assert len(chains_from_matching(fs_rel.matching.next_idx)) == fs_rel.matching.chains
+
+
+def test_stale_can_follow_edges_are_refused(tmp_path: Path):
+    """Edges stored under a different turn margin (R6 + R11) must not feed the solver silently."""
+    from fleetkit.config import turn_margin_s
+
+    cfg = load_config("config.yaml")
+    store_copy = tmp_path / "kingston_stale.rl"
+    shutil.copy2("stores/kingston.rl", store_copy)
+    data = load_gtfs_zip(Path("data/feeds/kingston.zip"), "2026-12-10", cfg=cfg)
+    ctx = build_context(data.feed_id, data.service_date, data.day_type, data.trips, data.stops, data.depots, cfg)
+    db = open_store(store_copy)
+    try:
+        sd, _ = get_service_day_context(db, "2026-12-10")
+        assert int(sd["turn_margin_s"]) == turn_margin_s(cfg["rules"])
+        arcs, _, meta = get_candidate_arcs_as_arcset(db, ctx, "2026-12-10")
+        assert meta["arcs_store"] == len(arcs.from_idx)
+        db.execute("MATCH (sd:ServiceDay {date: $d}) SET sd.turn_margin_s = 300", {"d": "2026-12-10"})
+        with pytest.raises(RuntimeError, match="Stale CAN_FOLLOW"):
+            get_candidate_arcs_as_arcset(db, ctx, "2026-12-10")
+    finally:
+        db.close()

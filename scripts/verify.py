@@ -41,6 +41,20 @@ def main(argv: list[str] | None = None) -> int:
     py = sys.executable
     all_ok = True
 
+    import hashlib
+
+    def _store_digest() -> dict[str, str]:
+        out = {}
+        for p in sorted((ROOT / "stores").glob("*.rl")):
+            h = hashlib.sha256()
+            with p.open("rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
+            out[p.name] = h.hexdigest()
+        return out
+
+    stores_before = _store_digest()
+
     # 1. Acceptance suite T01-T16
     ok_acc = _run([py, "-m", "pytest", "-q", "tests/test_acceptance.py"], "pytest_acceptance")
     all_ok &= ok_acc
@@ -64,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         ("pytest_agent", "tests/test_agent.py"),
         ("pytest_coverage", "tests/test_coverage.py"),
         ("pytest_app", "tests/test_app.py"),
+        ("pytest_rules_determinism", "tests/test_determinism_rules.py"),
     ]:
         targets = [str(p) for p in sorted((ROOT / "tests").glob(Path(path).name))]
         if targets:
@@ -111,6 +126,14 @@ def main(argv: list[str] | None = None) -> int:
     sync_script = ROOT / "scripts" / "sync_docs.py"
     if sync_script.exists():
         all_ok &= _run([py, str(sync_script), "--check"], "doc_sync_check")
+
+    # 4b. Committed stores must be byte-identical after every gate above
+    stores_after = _store_digest()
+    if stores_after != stores_before:
+        print("[verify] committed_stores_unchanged FAIL (a gate modified stores/*.rl)")
+        all_ok = False
+    else:
+        print("[verify] committed_stores_unchanged PASS")
 
     # 5. Stale claim guard outside pre-hardening archives and audit logs
     banned = ("0.632", "63.2%", "17.7M", "-59 ", "capacity_utilisation_pct")

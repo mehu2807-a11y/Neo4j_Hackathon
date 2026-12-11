@@ -46,6 +46,25 @@ def verify_store_file(store_path: Path) -> bool:
                 for chk in inv["checks"]:
                     print(f"    - {chk['check']} [{chk['cypher']}]: violations={chk['violations']} ({'PASS' if chk['pass'] else 'FAIL'})")
                 ok_all &= inv["ok"]
+                # CAN_FOLLOW semantics re-derived from Trip times alone: next start >= end + deadhead + turn margin (R6 + R11)
+                ctx_rows = db.execute(
+                    "MATCH (sd:ServiceDay {date: $d}) RETURN sd.turn_margin_s AS turn, sd.model_version AS mv", {"d": dt}
+                ).fetchall()
+                turn = ctx_rows[0]["turn"] if ctx_rows else None
+                if turn is None:
+                    print("    - can_follow_semantics: ServiceDay.turn_margin_s missing (store built before model_version 2) (FAIL)")
+                    ok_all = False
+                else:
+                    bad = db.execute(
+                        "MATCH (a:Trip {service_date: $d})-[r:CAN_FOLLOW]->(b:Trip {service_date: $d}) "
+                        "WHERE b.start_s - a.end_s < r.deadhead_s + $turn OR r.slack_s < 0 RETURN count(r) AS bad",
+                        {"d": dt, "turn": int(turn)},
+                    ).fetchall()[0]["bad"]
+                    print(
+                        f"    - can_follow_semantics (start_b >= end_a + deadhead + {turn}s, model_version {ctx_rows[0]['mv']}): "
+                        f"violations={bad} ({'PASS' if bad == 0 else 'FAIL'})"
+                    )
+                    ok_all &= bad == 0
             return ok_all
         finally:
             db.close()

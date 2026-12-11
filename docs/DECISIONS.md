@@ -84,3 +84,14 @@ Date: 2026-12-10.
   - `madison-2026-12-12`: `V=84, LB=77, gap=9.09%, dh=7.96% (1362.9 km), spares_p95=2, solve_s=10.15s, J=4.623, band=C, ilp_gap_pct=0.0, legal=True, deterministic=True`
   - `madison-2026-12-13`: `V=70, LB=65, gap=7.69%, dh=7.07% (1033.5 km), spares_p95=2, solve_s=9.82s, J=4.013, band=B, ilp_gap_pct=0.0, legal=True, deterministic=True`
   - `kingston-2026-12-10`: `V=91, LB=85, gap=7.06%, dh=4.43% (781.1 km), spares_p95=2, solve_s=19.37s, J=3.442, band=B, ilp_gap_pct=0.0, legal=True, deterministic=True`
+
+
+## D-15: Hardening pass, model_version 2 (R10-R12), determinism by work counters, honest exactness (2026-12-11)
+
+- **Rules added (locked):** R10 duty spread 46,800 s, R11 recovery 300 s at the terminus on top of R6, R12 optional meal window (off). Enforced in `fast_eval`, `scan_items`, arc build (R6+R11 "turn margin"), ILP slice (R10, R11), lower bound (R11 in arc feasibility, new R10 spread-window cover), and independently in `check.py`. `MODEL_VERSION = 2`; `locked_rules_hash` in metrics.
+- **Consequence, published as is:** the fleet rises sharply because the model has no driver relief, so R10 binds every long bus day. We did not relax any rule, drop trips or retune weights to recover old numbers. A spread-aware best-fit seed (`greedy_bestfit_pack`) was added to the existing search; it is a legitimate search improvement under the same rules.
+- **Determinism:** all `time.perf_counter()` exits were removed from `optimize.py`; `optimize_time_budget_s` became `optimize_work_budget` (nominal units mapped to integer pack/pass counts); CP-SAT runs with `max_deterministic_time` only. Tested by `test_determinism_slow_machine` and `test_determinism_under_two_hash_seeds`.
+- **Stores:** `CAN_FOLLOW` gains `slack_s` and `candidate_version: 3`; `ServiceDay` records `turn_margin_s` and `model_version`; retrieval refuses edges built under a different margin.
+- **Exactness:** three CP-SAT slices (dense hinted, random 10% unhinted, worst-deadhead routes unhinted), each reporting the gap to CP-SAT's proven bound; the whole-day statement rests on the lower bound.
+- **Demand:** Madison coverage uses 2020 Census block population (public domain); the proxy is reported only as `stop_access_share`.
+- **Verify isolation:** `fleetkit experiment --store-dir/--results-root`; `make verify` uses a temp dir, so committed stores are never rewritten by tests.
