@@ -8,5 +8,7 @@ RETURN f.id AS feed_id,
        f.version AS version,
        sd.date AS service_date,
        sd.day_type AS day_type,
+       sd.turn_margin_s AS turn_margin_s,
+       sd.model_version AS model_version,
        trip_count,
        count(DISTINCT c) AS chain_count;

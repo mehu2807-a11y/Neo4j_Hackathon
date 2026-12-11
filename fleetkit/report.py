@@ -121,7 +121,7 @@ def report_markdown(m: dict[str, Any]) -> str:
     L.append("| Method | Vehicles | Notes |")
     L.append("| --- | ---: | --- |")
     L.append(f"| Proven lower bound (M4) | {m.get('vehicles_lb')} | Mathematical floor (concurrency + R5/R6/R3/transfer MCF + cover) |")
-    L.append(f"| FleetKit optimized fleet (M1) | **{m.get('chains')}** | Legal R1-R8 schedule across all trips |")
+    L.append(f"| FleetKit optimized fleet (M1) | **{m.get('chains')}** | Legal R1-R12 schedule across all trips |")
     if op_v is not None:
         L.append(
             f"| Operator chained blocks (`operator_vehicles`) | {op_v} | Chaining {base.get('blocks', m.get('vehicles_block_id'))} published run groups (`block_id`) under same rules |"
@@ -135,7 +135,7 @@ def report_markdown(m: dict[str, Any]) -> str:
             L.append(
                 f"Note on published `block_id` count (`{blocks_cnt}`) vs FleetKit fleet (`{m.get('chains')}`): "
                 f"the raw GTFS `block_id` run groups omit mid-shift breaks, 9h daily driving caps, and depot deadheads; "
-                f"chaining those published groups legally under R1–R8 requires **`{op_v}` vehicles**, "
+                f"chaining those published groups legally under R1–R12 requires **`{op_v}` vehicles**, "
                 f"versus **`{m.get('chains')}`** for FleetKit."
             )
             L.append("")
@@ -240,6 +240,21 @@ def report_markdown(m: dict[str, Any]) -> str:
         f"ilp_vehicles={sl.get('ilp_vehicles')}, ilp_bound={sl.get('ilp_bound')}, gap={sl.get('ilp_gap_pct')}% "
         f"({sl.get('solve_seconds')}s)."
     )
+    rows = m.get("ilp_slices") or []
+    if rows:
+        L.append("")
+        L.append("### Exact CP-SAT slice checks (gap = heuristic vs CP-SAT proven bound on that slice)")
+        L.append("")
+        L.append("| Slice | Trips | Share of day | Hinted with plan | Status | Heuristic | CP-SAT | CP-SAT bound | Gap to bound | Seconds |")
+        L.append("| --- | ---: | ---: | :---: | --- | ---: | ---: | ---: | ---: | ---: |")
+        for r in rows:
+            L.append(
+                f"| `{r['slice']}` | {r['trips']} | {r['share_of_day_pct']}% | {'yes' if r['hinted_with_plan'] else 'no'} | "
+                f"{r['status']} | {r['heuristic_vehicles']} | {r['cpsat_vehicles']} | {r['cpsat_bound']} | "
+                f"{r['gap_to_bound_pct']}% | {r['seconds']} |"
+            )
+        L.append("")
+        L.append(f"- {m.get('exactness_statement', '')} No slice result proves the whole plan.")
     L.append("")
 
     L.append("## Utilisation & Robustness (F13, F17)")

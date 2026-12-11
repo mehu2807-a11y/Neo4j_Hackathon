@@ -56,7 +56,7 @@ def render_result_tab(
         summary = (
             f"**{v} vehicles** run this timetable ({m.get('feed')} on {m.get('service_date')}), "
             f"**{abs(diff)} {word}** than the **{op_v}-vehicle** chained operator baseline "
-            f"(computed by chaining {published_groups} published run groups under identical R1-R9 rules), "
+            f"(computed by chaining {published_groups} published run groups under identical R1-R12 rules), "
             f"within **{max(0, v - lb)} vehicles** ({gap:.1f}%) of the proven lower bound ({lb})."
         )
     else:
@@ -99,7 +99,7 @@ def render_result_tab(
 
     base_rows = [
         {"Method": "Proven lower bound", "Vehicles (count)": lb, "Note": "Mathematical floor under active constraints"},
-        {"Method": "FleetKit fleet minimum", "Vehicles (count)": v, "Note": "Legal R1-R8 solution across all trips"},
+        {"Method": "FleetKit fleet minimum", "Vehicles (count)": v, "Note": "Legal R1-R12 solution across all trips"},
     ]
     if op_v is not None:
         base_rows.append(

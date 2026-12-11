@@ -10,7 +10,7 @@ import subprocess
 import sys
 from typing import Any
 
-from fleetkit.config import config_hash, locked_rule_diffs
+from fleetkit.config import MODEL_VERSION, config_hash, locked_rule_diffs, locked_rules_hash
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,7 +29,11 @@ def plan_hash(plan: dict[str, Any]) -> str:
 
 
 def current_git_state() -> tuple[str, bool]:
-    """Return (short HEAD SHA, dirty flag from git status --porcelain) with logged fallback."""
+    """Return (short HEAD SHA, dirty flag) with logged fallback.
+
+    dirty = uncommitted changes in files that decide results (fleetkit/, cypher/, config.yaml, data/);
+    run outputs being written (results/, runs/, stores/) and docs do not count.
+    """
     try:
         sha = subprocess.check_output(
             ["git", "rev-parse", "--short", "HEAD"],
@@ -37,7 +41,7 @@ def current_git_state() -> tuple[str, bool]:
             text=True,
         ).strip()
         porcelain = subprocess.check_output(
-            ["git", "status", "--porcelain"],
+            ["git", "status", "--porcelain", "--", "fleetkit", "cypher", "config.yaml", "data", "pyproject.toml", "requirements.txt"],
             stderr=subprocess.DEVNULL,
             text=True,
         ).strip()
@@ -259,6 +263,16 @@ def build_metrics(
         "median_chain_drive_hours": round(median_d / 3600.0, 2),
         "drive_hours_iqr": round((q75_d - q25_d) / 3600.0, 2),
         "driving_cap_use_pct": round((mean_d / max_day_s) * 100.0, 1),
+        "spread_utilisation_pct": (
+            round(
+                sum(int(c["end_s"]) - int(c["start_s"]) for c in plan["chains"])
+                / max(1, len(plan["chains"]) * int(cfg.get("rules", {}).get("max_spread_s", 0) or 1))
+                * 100.0,
+                1,
+            )
+            if int(cfg.get("rules", {}).get("max_spread_s", 0) or 0) > 0
+            else None
+        ),
         "annual_vehicle_usd": annual_vehicle_usd,
         "annual_driver_usd": annual_driver_usd,
         "annual_fuel_usd": annual_fuel_usd,
@@ -365,6 +379,10 @@ def build_metrics(
         "vehicles_lb_cover": int(bound["lb_cover"]),
         "gap_pct_concurrency_only": float(bound["gap_pct_concurrency_only"]),
         "deterministic": deterministic,
+        "determinism_basis": "work counters + CP-SAT deterministic time (no wall-clock exits); re-solve plan_hash match",
+        "model_version": MODEL_VERSION,
+        "locked_rules_hash": locked_rules_hash(cfg),
+        "vehicles_lb_spread": int(bound.get("lb_spread", 0)),
         "duplicated_trips": int(chk["duplicated_trips"]),
         "violating_chains": int(chk["violating_chains"]),
         "locked_rule_changes": locked_diffs,

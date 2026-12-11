@@ -1,10 +1,9 @@
-"""High-performance R1..R9 duty optimizer: DP splits, break-aware flow, Ruin-K eviction, 2-opt*, and Set Partitioning."""
+"""High-performance R1..R12 duty optimizer: DP splits, break-aware flow, Ruin-K eviction, 2-opt*, and Set Partitioning."""
 
 from __future__ import annotations
 
 import bisect
 import random
-import time
 from typing import Any
 
 import numpy as np
@@ -16,6 +15,7 @@ from fleetkit.repair import (
     BuiltChain,
     PlanParams,
     RepairResult,
+    break_window_ok,
     repair_all,
     try_build,
 )
@@ -40,11 +40,12 @@ def fast_eval(ctx: NetworkContext, P: PlanParams, ids: list[int]) -> ChainTuple 
     dep_km = ctx.depot_km
     trips = ctx.trips
 
-    min_lay = P.min_layover_s
+    min_lay = P.turn_s
     max_brk = P.max_drive_before_break_s
     brk_len = P.break_len_s
     max_day = P.max_drive_day_s
     range_km = P.range_km
+    max_spread = int(P.max_spread_s)
 
     mid_dh_s = 0
     mid_dh_km = 0.0
@@ -102,6 +103,8 @@ def fast_eval(ctx: NetworkContext, P: PlanParams, ids: list[int]) -> ChainTuple 
         tot_day = base_day + ps + qs
         if tot_day > max_day:
             continue
+        if max_spread > 0 and (int(t_en[last_ti]) + qs) - (t0_st - ps) > max_spread:
+            continue
         tot_km = base_km + pkm + qkm
         if tot_km > range_km + 1e-6:
             continue
@@ -133,8 +136,22 @@ def fast_eval(ctx: NetworkContext, P: PlanParams, ids: list[int]) -> ChainTuple 
                 break
             last_end = int(t_en[nx])
         if ok and since + qs <= max_brk:
+            if P.break_window_len_s > 0 and not _window_ok_fast(ctx, P, ids, t0_st - ps, int(t_en[last_ti]) + qs):
+                continue
             return (ids, mid_dh_km + pkm + qkm, tot_day, d)
     return None
+
+
+def _window_ok_fast(ctx: NetworkContext, P: PlanParams, ids: list[int], d_start: int, d_end: int) -> bool:
+    """R12 check on the idle spans between trips (deadhead placed right after each trip, as in build_chain_items)."""
+    spans: list[tuple[int, int]] = []
+    for q in range(len(ids) - 1):
+        ti, nx = ids[q], ids[q + 1]
+        b = int(ctx.trip_stop_b[ti])
+        c = int(ctx.trip_stop_a[nx])
+        a0 = int(ctx.trip_end[ti]) + int(ctx.dh_s[b, c])
+        spans.append((a0, int(ctx.trip_start[nx])))
+    return break_window_ok(d_start, d_end, spans, P)
 
 
 def _best_insert(
@@ -260,7 +277,7 @@ def solve_break_aware_flow(
     dhk_a = arcs.dh_km[mask]
     sr_a = arcs.same_route[mask]
     brk_len = int(P.break_len_s)
-    min_lay = int(P.min_layover_s)
+    min_lay = int(P.turn_s)
 
     gaps = starts[vs_a].astype(np.int64) - ends[us_a].astype(np.int64)
     idles = gaps - dhs_a
@@ -301,6 +318,37 @@ def solve_break_aware_flow(
     return chains_from_matching(nxt)
 
 
+def greedy_bestfit_pack(ctx: NetworkContext, P: PlanParams) -> list[ChainTuple]:
+    """Spread-aware best-fit construction: trips in start order, each appended to the legal open duty
+    with the smallest idle gap (exact fast_eval, so R2-R11 hold), else a new duty is opened."""
+    trips_order = sorted(range(len(ctx.trips)), key=lambda i: (int(ctx.trip_start[i]), i))
+    duties: list[ChainTuple] = []
+    for t in trips_order:
+        st = int(ctx.trip_start[t])
+        best_k, best_key, best_ev = -1, None, None
+        for k, (ids, _, _, _) in enumerate(duties):
+            last = ids[-1]
+            if int(ctx.trip_end[last]) + P.turn_s > st:
+                continue
+            if P.max_spread_s > 0 and st - int(ctx.trip_start[ids[0]]) > P.max_spread_s:
+                continue
+            ev = fast_eval(ctx, P, ids + [t])
+            if ev is None:
+                continue
+            key = (st - int(ctx.trip_end[last]), k)
+            if best_key is None or key < best_key:
+                best_k, best_key, best_ev = k, key, ev
+        if best_ev is not None:
+            duties[best_k] = best_ev
+        else:
+            ev = fast_eval(ctx, P, [t])
+            if ev is None:
+                # Single trip infeasible from every depot: keep it (repair/check will report it).
+                ev = ([t], 0.0, int(ctx.trip_end[t]) - st, None)
+            duties.append(ev)
+    return duties
+
+
 def pass1_net_merge(ctx: NetworkContext, P: PlanParams, tups: list[ChainTuple]) -> list[ChainTuple]:
     """Merge compatible tail-to-head chain pairs sorted by net deadhead km reduction."""
     trips = ctx.trips
@@ -325,7 +373,7 @@ def pass1_net_merge(ctx: NetworkContext, P: PlanParams, tups: list[ChainTuple]) 
                     continue
                 sa_y = int(ctx.trip_stop_a[fy])
                 dhs_val = int(ctx.dh_s[sb_x, sa_y])
-                if dhs_val > max_dh_s or trips[fy].start_s - lx_en < dhs_val + P.min_layover_s:
+                if dhs_val > max_dh_s or trips[fy].start_s - lx_en < dhs_val + P.turn_s:
                     continue
                 po_y = float(ctx.depot_km[dep_y, sa_y]) if dep_y is not None else 0.0
                 est = float(ctx.dh_km[sb_x, sa_y]) - po_x - po_y
@@ -419,7 +467,7 @@ def _polish_deadhead(
     ctx: NetworkContext,
     P: PlanParams,
     segs_in: list[ChainTuple],
-    deadline: float,
+    deadline: float | None = None,  # unused; kept for call compatibility (work counters only)
     pool_cb=None,
     max_work: int = 800_000,
 ) -> list[ChainTuple]:
@@ -428,14 +476,14 @@ def _polish_deadhead(
     segs = list(segs_in)
     pwork = [0]
     for _ in range(4):
-        if pwork[0] >= max_work or time.perf_counter() >= deadline:
+        if pwork[0] >= max_work:
             break
         moved = False
         order_ci = sorted(range(len(segs)), key=lambda i: (-segs[i][1], segs[i][0]))
 
         # 1. Single-trip relocation (allows slight removal increase rem_gain >= -1.0 when net gain >= 0.08 km)
         for ci in order_ci:
-            if pwork[0] >= max_work or time.perf_counter() >= deadline:
+            if pwork[0] >= max_work:
                 break
             s_ids, s_dhk, _, _ = segs[ci]
             if len(s_ids) <= 1 or s_dhk < 0.25:
@@ -478,7 +526,7 @@ def _polish_deadhead(
 
         # 2. Two-trip consecutive loop relocation
         for ci in order_ci[:50]:
-            if pwork[0] >= max_work or time.perf_counter() >= deadline:
+            if pwork[0] >= max_work:
                 break
             s_ids, s_dhk, _, _ = segs[ci]
             if len(s_ids) < 3 or s_dhk < 1.5:
@@ -522,7 +570,7 @@ def _polish_deadhead(
         # 3. Tail exchange (2-opt*)
         m = len(segs)
         for ci in range(m):
-            if pwork[0] >= max_work or time.perf_counter() >= deadline:
+            if pwork[0] >= max_work:
                 break
             a_ids, a_dhk, _, _ = segs[ci]
             if len(a_ids) < 2:
@@ -539,9 +587,9 @@ def _polish_deadhead(
                     for pb in range(1, len(b_ids)):
                         pwork[0] += 1
                         lb, fb = b_ids[pb - 1], b_ids[pb]
-                        if trips[fb].start_s < trips[la].end_s + P.min_layover_s:
+                        if trips[fb].start_s < trips[la].end_s + P.turn_s:
                             continue
-                        if trips[fa].start_s < trips[lb].end_s + P.min_layover_s:
+                        if trips[fa].start_s < trips[lb].end_s + P.turn_s:
                             break
                         if not arc_feasible_single(ctx, la, fb) or not arc_feasible_single(ctx, lb, fa):
                             continue
@@ -562,7 +610,7 @@ def _polish_deadhead(
         # 4. 1-for-1 trip exchange across high-deadhead chains
         if max_work >= 600_000:
             for ci in order_ci[:55]:
-                if pwork[0] >= max_work or time.perf_counter() >= deadline:
+                if pwork[0] >= max_work:
                     break
                 a_ids, a_dhk, a_drv, _ = segs[ci]
                 if a_dhk < 0.5:
@@ -621,15 +669,15 @@ def _ruin_and_repack(
     polish_work: int = 800_000,
     max_stall: int = 5,
 ) -> list[ChainTuple]:
-    """Compress fleet count deterministically by single-chain eviction and Ruin-K-Into-(K-1) + 2-opt*."""
-    t0 = time.perf_counter()
+    """max_sec is a nominal work budget: it is converted to an integer pack count (no wall clock).
+
+    Compress fleet count deterministically by single-chain eviction and Ruin-K-Into-(K-1) + 2-opt*."""
     packs_per_s = 150.0 if len(init_tups) > 130 else 70.0
     max_packs = max(60, int(round(max_sec * packs_per_s)))
     max_passes = 28 if len(init_tups) > 130 else 18
     if P.max_drive_day_s >= 86400 and max_sec <= 4.0:
         max_packs = 25
         max_passes = 4
-    safety_deadline = t0 + 120.0
     pack_calls = [0]
     trips = ctx.trips
     segs = list(init_tups)
@@ -764,12 +812,12 @@ def _ruin_and_repack(
 
     pass_no = 0
     stalled = 0
-    while pass_no < max_passes and pack_calls[0] < max_packs and time.perf_counter() < safety_deadline:
+    while pass_no < max_passes and pack_calls[0] < max_packs:
         pass_no += 1
         segs.sort(key=lambda s: (s[2], len(s[0])))
         did = False
         for i in range(min(len(segs), 30)):
-            if pack_calls[0] >= max_packs or time.perf_counter() >= safety_deadline:
+            if pack_calls[0] >= max_packs:
                 break
             pack_calls[0] += 1
             res = try_pack(segs[:i] + segs[i + 1 :], segs[i][0], max_new=0, max_dh_ins=18.0, seed=pass_no)
@@ -784,7 +832,7 @@ def _ruin_and_repack(
 
         rng = random.Random(42 + pass_no)
         for k_ruin in (2, 3, 4, 6):
-            if pack_calls[0] >= max_packs or len(segs) <= k_ruin or time.perf_counter() >= safety_deadline:
+            if pack_calls[0] >= max_packs or len(segs) <= k_ruin:
                 break
             csets: list[list[int]] = [
                 list(range(k_ruin)),
@@ -804,7 +852,7 @@ def _ruin_and_repack(
                 csets.append(sorted(picked))
 
             for rset in csets:
-                if pack_calls[0] >= max_packs or time.perf_counter() >= safety_deadline:
+                if pack_calls[0] >= max_packs:
                     break
                 rlook = set(rset)
                 hosts = [segs[idx] for idx in range(len(segs)) if idx not in rlook]
@@ -830,7 +878,7 @@ def _ruin_and_repack(
 
     if polish_work <= 0:
         return segs
-    return _polish_deadhead(ctx, P, segs, deadline=t0 + 60.0, pool_cb=record, max_work=polish_work)
+    return _polish_deadhead(ctx, P, segs, pool_cb=record, max_work=polish_work)
 
 
 def _record_pool(pool: dict[tuple[int, ...], ChainTuple], tups: list[ChainTuple]) -> None:
@@ -1015,9 +1063,9 @@ def _squeeze_evict(
                     la, fa = a_ids[pa - 1], a_ids[pa]
                     for pb in range(1, len(b_ids)):
                         lb, fb = b_ids[pb - 1], b_ids[pb]
-                        if trips[fb].start_s < trips[la].end_s + P.min_layover_s:
+                        if trips[fb].start_s < trips[la].end_s + P.turn_s:
                             continue
-                        if trips[fa].start_s < trips[lb].end_s + P.min_layover_s:
+                        if trips[fa].start_s < trips[lb].end_s + P.turn_s:
                             break
                         if not arc_feasible_single(ctx, la, fb) or not arc_feasible_single(ctx, lb, fa):
                             continue
@@ -1149,7 +1197,7 @@ def _solve_set_partitioning(
     # In OR-Tools CP-SAT, 0.25 deterministic units ~ 1.0 CPU second deterministically
     det_lim = max(0.15, float(time_lim) * 0.22)
     solver.parameters.max_deterministic_time = det_lim
-    solver.parameters.max_time_in_seconds = max(15.0, float(time_lim) * 3.0)
+    # No wall-clock limit: only CP-SAT deterministic time bounds the search (machine-independent result).
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = int(seed)
     status = solver.Solve(model)
@@ -1176,13 +1224,17 @@ def optimize_chains(
     budget_s: float | None = None,
     prebuilt_arcs: ArcSet | None = None,
 ) -> RepairResult:
-    """Deterministic R1..R9 duty optimizer: multi-weight flow, DP splits, Ruin-K, Regret-2 squeeze, cluster LNS, 2-opt*/swap polish, and CP-SAT Set Partitioning."""
+    """Deterministic R1..R12 duty optimizer: multi-weight flow, DP splits, Ruin-K, Regret-2 squeeze, cluster LNS, 2-opt*/swap polish, and CP-SAT Set Partitioning."""
     m_cfg = cfg.get("model", {})
     policy = str(m_cfg.get("repair_policy", "split_first_break"))
     charge_frac = float(cfg.get("electric", {}).get("charge_start_fraction", 0.35))
     seed = int(cfg.get("sim", {}).get("seed", 42))
     n = len(ctx.trips)
-    tot_budget = float(m_cfg.get("optimize_time_budget_s", 16.0) if budget_s is None else budget_s)
+    # Nominal work budget (historically "seconds"); it only scales integer pack/pass counts and CP-SAT
+    # deterministic time. No wall-clock reads decide the plan.
+    tot_budget = float(
+        m_cfg.get("optimize_work_budget", m_cfg.get("optimize_time_budget_s", 16.0)) if budget_s is None else budget_s
+    )
 
     # Large-feed or electric fast path (> 2500 trips or charging windows active): repair_all cleanup
     if n > 2500 or P.charge_s > 0:
@@ -1235,6 +1287,11 @@ def optimize_chains(
     for gm in greedy_modes:
         seeds.append((f"gp_{gm}", pass1_net_merge(ctx, P, greedy_r4_pack(ctx, P, arcs_inf, mode=gm))))
 
+    if P.max_spread_s > 0:
+        bf = greedy_bestfit_pack(ctx, P)
+        if all(b[3] is not None or not P.require_depot for b in bf):
+            seeds.append(("spread_bestfit", pass1_net_merge(ctx, P, bf)))
+
     pool: dict[tuple[int, ...], ChainTuple] = {}
     for _, s0 in seeds:
         _record_pool(pool, s0)
@@ -1245,7 +1302,7 @@ def optimize_chains(
     if tot_budget <= 8.0:
         seed_budget = max(0.8, tot_budget * 0.14)
         for nm, s0 in seeds:
-            if nm in ("dp_merge", "wf_250", "split_policy"):
+            if nm in ("dp_merge", "wf_250", "split_policy", "spread_bestfit"):
                 r1 = _ruin_and_repack(ctx, P, s0, max_sec=seed_budget, pool=pool, polish_work=200_000, max_stall=3)
                 k = (len(r1), sum(x[1] for x in r1))
                 if k < best_key:
@@ -1258,7 +1315,7 @@ def optimize_chains(
         )
     else:
         for nm, s0 in seeds:
-            if nm in ("dp_merge", "wf_250", "wf_140", "split_policy"):
+            if nm in ("dp_merge", "wf_250", "wf_140", "split_policy", "spread_bestfit"):
                 r1 = _ruin_and_repack(ctx, P, s0, max_sec=1.0 * scale, pool=pool, polish_work=180_000, max_stall=3)
                 k = (len(r1), sum(x[1] for x in r1))
                 if k < best_key:
@@ -1271,7 +1328,6 @@ def optimize_chains(
             ctx,
             P,
             best_s,
-            deadline=time.perf_counter() + 180.0,
             pool_cb=lambda ts: _record_pool(pool, ts),
             max_work=polish_budget,
         )
@@ -1287,7 +1343,6 @@ def optimize_chains(
             ctx,
             P,
             best_s,
-            deadline=time.perf_counter() + 180.0,
             pool_cb=lambda ts: _record_pool(pool, ts),
             max_work=int(round(polish_budget * 0.75)),
         )

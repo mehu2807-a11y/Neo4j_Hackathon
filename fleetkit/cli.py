@@ -239,7 +239,14 @@ def _cmd_experiment(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
     feeds = [x.strip() for x in args.feeds.split(",") if x.strip()]
     dates = [x.strip() for x in args.dates.split(",") if x.strip()]
-    res = run_experiment(feeds=feeds, dates=dates, cfg=cfg, out_dir=args.out)
+    res = run_experiment(
+        feeds=feeds,
+        dates=dates,
+        cfg=cfg,
+        out_dir=args.out,
+        store_dir=args.store_dir,
+        results_root=args.results_root,
+    )
     for m in res["runs"]:
         print(
             f"[experiment] {m['run_id']}: V={m['chains']} LB={m['vehicles_lb']} gap={m['gap_pct']}% "
@@ -390,6 +397,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ex.add_argument("--dates", required=True, help="Comma-separated service dates")
     p_ex.add_argument("--config", default="config.yaml", help="Path to config.yaml")
     p_ex.add_argument("--out", required=True, help="Output experiment directory")
+    p_ex.add_argument("--store-dir", default="stores", help="Directory for rebuilt .rl stores (default: stores)")
+    p_ex.add_argument("--results-root", default="results", help="Directory for per-run outputs (default: results)")
     p_ex.set_defaults(func=_cmd_experiment)
 
     p_cv = sub.add_parser("coverage", help="Analyze demand coverage and generate candidate corridors")

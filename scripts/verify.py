@@ -92,6 +92,10 @@ def main(argv: list[str] | None = None) -> int:
                     "config.yaml",
                     "--out",
                     str(out_dir),
+                    "--store-dir",
+                    str(Path(tmpdir) / "stores"),
+                    "--results-root",
+                    str(Path(tmpdir) / "results"),
                 ],
                 "fresh_experiment_wk",
             )

@@ -49,7 +49,7 @@ CANDIDATES: list[dict[str, Any]] = [
             "slack_target_s": 360,
             "cluster_lns_rounds": 3,
             "polish_work_budget": 1000000,
-            "optimize_time_budget_s": 16.0,
+            "optimize_work_budget": 16.0,
         },
     },
     {
@@ -67,7 +67,7 @@ CANDIDATES: list[dict[str, Any]] = [
             "slack_target_s": 480,
             "cluster_lns_rounds": 3,
             "polish_work_budget": 1050000,
-            "optimize_time_budget_s": 16.0,
+            "optimize_work_budget": 16.0,
         },
     },
     {
@@ -85,7 +85,7 @@ CANDIDATES: list[dict[str, Any]] = [
             "slack_target_s": 360,
             "cluster_lns_rounds": 3,
             "polish_work_budget": 1000000,
-            "optimize_time_budget_s": 16.0,
+            "optimize_work_budget": 16.0,
         },
     },
     {
@@ -103,7 +103,7 @@ CANDIDATES: list[dict[str, Any]] = [
             "slack_target_s": 300,
             "cluster_lns_rounds": 3,
             "polish_work_budget": 1200000,
-            "optimize_time_budget_s": 16.5,
+            "optimize_work_budget": 16.5,
         },
     },
     {
@@ -121,7 +121,7 @@ CANDIDATES: list[dict[str, Any]] = [
             "slack_target_s": 420,
             "cluster_lns_rounds": 2,
             "polish_work_budget": 850000,
-            "optimize_time_budget_s": 14.0,
+            "optimize_work_budget": 14.0,
         },
     },
     {
@@ -139,7 +139,7 @@ CANDIDATES: list[dict[str, Any]] = [
             "slack_target_s": 420,
             "cluster_lns_rounds": 4,
             "polish_work_budget": 1150000,
-            "optimize_time_budget_s": 17.5,
+            "optimize_work_budget": 17.5,
         },
     },
 ]

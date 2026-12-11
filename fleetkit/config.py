@@ -25,6 +25,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "require_same_depot": True,
         "vehicle_range_km": 400,
         "spare_percentile": 95,
+        "max_spread_s": 46800,
+        "recovery_s": 300,
+        "break_window_start_s": 39600,
+        "break_window_len_s": 0,
     },
     "model": {
         "deadhead_speed_kmh": 24,
@@ -48,7 +52,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "slack_target_s": 300,
         "cluster_lns_rounds": 3,
         "polish_work_budget": 1200000,
-        "optimize_time_budget_s": 16.5,
+        "optimize_work_budget": 16.5,
         "use_osrm": False,
     },
     "sim": {
@@ -71,6 +75,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "cut_k": 5,
         "closed_depot": "auto",
     },
+    "coverage": {
+        "demand_files": {},
+    },
     "experiment": {
         "determinism_recheck": True,
     },
@@ -86,7 +93,24 @@ RULES_TABLE: list[dict[str, Any]] = [
     {"id": "R7", "text": "A vehicle covers at most its range in a day", "kind": "physical", "unit": "km", "key": "vehicle_range_km", "locked": True},
     {"id": "R8", "text": "A chain must return to its own depot", "kind": "policy", "unit": "bool", "key": "require_same_depot", "locked": True},
     {"id": "R9", "text": "No chain moves a vehicle between two depots", "kind": "policy", "unit": "bool", "key": "require_same_depot", "locked": True},
+    {"id": "R10", "text": "Duty spread (pullout start to pullin end) is at most 13 hours", "kind": "legal", "unit": "s", "key": "max_spread_s", "locked": True},
+    {"id": "R11", "text": "Recovery time of 5 minutes at the terminus after each trip, on top of the R6 margin", "kind": "policy", "unit": "s", "key": "recovery_s", "locked": True},
+    {"id": "R12", "text": "Optional meal-break window: a duty spanning the window takes its break inside it (off when length is 0)", "kind": "policy", "unit": "s", "key": "break_window_len_s", "locked": True},
 ]
+
+# Bumped whenever the rule set itself changes (R10-R12 added in model_version 2).
+MODEL_VERSION = 2
+
+
+def turn_margin_s(rules: dict[str, Any]) -> int:
+    """Minimum idle between one trip's arrival (plus deadhead) and the next departure: R6 margin + R11 recovery."""
+    return int(rules.get("min_layover_s", 300)) + int(rules.get("recovery_s", 0))
+
+
+def locked_rules_hash(cfg: dict[str, Any]) -> str:
+    """SHA-256 over the locked rules block (R1-R12 values) plus MODEL_VERSION."""
+    payload = json.dumps({"model_version": MODEL_VERSION, "rules": cfg.get("rules", {})}, sort_keys=True, separators=(",", ":"))
+    return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _deep_merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:

@@ -25,3 +25,4 @@ stores/ui_*.rl
 stores/pre-hardening/
 results/pre-hardening/
 results/tuning/stores/
+results/pre-r10-checkpoint2/

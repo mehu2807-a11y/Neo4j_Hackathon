@@ -24,7 +24,9 @@ def test_baseline_audit_distinguishes_run_groups_from_operator_vehicles(tmp_path
     ch = chain_blocks(store_copy, "2026-12-10", cfg=cfg)
     assert ch["blocks"] == 211
     assert ch["operator_vehicles"] is not None
-    assert ch["max_concurrent_blocks"] <= ch["operator_vehicles"] < 211
+    # Under R10 (13 h spread, no driver relief) long published blocks must be split, so the
+    # chained operator figure may exceed the raw block count; it can never undercut concurrency.
+    assert ch["max_concurrent_blocks"] <= ch["operator_vehicles"]
     assert ch["unused_join_pairs"] > 0
 
     pa = audit_pairs(store_copy, "2026-12-10", cfg=cfg)

@@ -9,7 +9,7 @@ from typing import Any
 
 import numpy as np
 
-from fleetkit.config import EARTH_RADIUS_KM
+from fleetkit.config import EARTH_RADIUS_KM, turn_margin_s
 from fleetkit.ingest import Depot, Stop, Trip
 
 
@@ -146,7 +146,7 @@ def arc_feasible_single(ctx: NetworkContext, i: int, j: int) -> bool:
     dhs = int(ctx.dh_s[ctx.trip_stop_b[i], ctx.trip_stop_a[j]])
     if dhs > int(ctx.cfg["model"]["max_deadhead_s"]):
         return False
-    return int(ctx.trip_start[j]) - int(ctx.trip_end[i]) >= dhs + int(ctx.cfg["rules"]["min_layover_s"])
+    return int(ctx.trip_start[j]) - int(ctx.trip_end[i]) >= dhs + turn_margin_s(ctx.cfg["rules"])
 
 
 def deadhead_evidence_pairs(ctx: NetworkContext, count: int = 20) -> list[dict[str, Any]]:
@@ -155,7 +155,7 @@ def deadhead_evidence_pairs(ctx: NetworkContext, count: int = 20) -> list[dict[s
     if n < 2:
         return []
     rows: list[dict[str, Any]] = []
-    min_lay = int(ctx.cfg["rules"]["min_layover_s"])
+    min_lay = turn_margin_s(ctx.cfg["rules"])
     used: set[tuple[int, int]] = set()
 
     for idx in range(count):
@@ -262,7 +262,7 @@ def build_arcs(
         return ArcSet(0, empty_i32, empty_i32, empty_i64, empty_i32, empty_f64, empty_b, empty_b, 0, 0.0)
 
     cfg = ctx.cfg
-    min_lay = int(cfg["rules"]["min_layover_s"])
+    min_lay = turn_margin_s(cfg["rules"])
     max_dh_s = int(cfg["model"]["max_deadhead_s"])
     bucket_min = int(cfg["model"]["pair_bucket_min"])
     if max_wait_s is None:

@@ -16,6 +16,10 @@ PRICED_RULES: list[tuple[str, dict[str, Any]]] = [
     ("R5", {"max_drive_day_s": HUGE_VAL}),
     ("R7", {"range_km": float(HUGE_VAL)}),
     ("R8", {"require_same_depot": False}),
+    ("R10", {"max_spread_s": 0}),
+    # R11 is priced on the stored (R6+R11) CAN_FOLLOW arcs, so the relaxed fleet is an upper
+    # bound and the price is conservative (it can only understate the vehicles R11 costs).
+    ("R11", {"recovery_s": 0}),
 ]
 
 

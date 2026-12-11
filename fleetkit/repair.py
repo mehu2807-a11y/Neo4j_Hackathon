@@ -22,6 +22,15 @@ class PlanParams:
     speed_kmh: float
     time_factor: float
     charge_s: int = 0
+    recovery_s: int = 0
+    max_spread_s: int = 0
+    break_window_start_s: int = 0
+    break_window_len_s: int = 0
+
+    @property
+    def turn_s(self) -> int:
+        """R6 margin plus R11 recovery: minimum idle between a trip's arrival (plus deadhead) and the next departure."""
+        return int(self.min_layover_s) + int(self.recovery_s)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -36,6 +45,10 @@ class PlanParams:
             "speed_kmh": self.speed_kmh,
             "time_factor": self.time_factor,
             "charge_s": self.charge_s,
+            "recovery_s": self.recovery_s,
+            "max_spread_s": self.max_spread_s,
+            "break_window_start_s": self.break_window_start_s,
+            "break_window_len_s": self.break_window_len_s,
         }
 
 
@@ -54,6 +67,10 @@ def params_from_cfg(cfg: dict[str, Any], **overrides: Any) -> PlanParams:
         speed_kmh=float(m["deadhead_speed_kmh"]),
         time_factor=float(m["time_factor"]),
         charge_s=0,
+        recovery_s=int(r.get("recovery_s", 0)),
+        max_spread_s=int(r.get("max_spread_s", 0)),
+        break_window_start_s=int(r.get("break_window_start_s", 0)),
+        break_window_len_s=int(r.get("break_window_len_s", 0)),
     )
     for k, v in overrides.items():
         setattr(p, k, v)
@@ -145,7 +162,7 @@ def build_chain_items(
             if P.charge_s > 0 and P.require_depot and dep_idx is not None and km_since >= charge_frac * P.range_km:
                 d1 = int(ctx.depot_s[dep_idx, b])
                 d2 = int(ctx.depot_s[dep_idx, c])
-                if gap >= d1 + P.charge_s + d2 + P.min_layover_s:
+                if gap >= d1 + P.charge_s + d2 + P.turn_s:
                     items.append(
                         {
                             "type": "deadhead",
@@ -221,6 +238,21 @@ def build_chain_items(
     return items
 
 
+def break_window_ok(d_start: int, d_end: int, idle_spans: list[tuple[int, int]], P: PlanParams) -> bool:
+    """R12: a duty that spans the whole meal window must hold a >= break_len_s idle period inside it."""
+    wl = int(P.break_window_len_s)
+    if wl <= 0:
+        return True
+    ws = int(P.break_window_start_s)
+    we = ws + wl
+    if d_start > ws or d_end < we:
+        return True
+    for a, b in idle_spans:
+        if min(b, we) - max(a, ws) >= P.break_len_s:
+            return True
+    return False
+
+
 def scan_items(items: list[dict[str, Any]], P: PlanParams) -> tuple[list[dict[str, str]], dict[str, Any]]:
     """Walk chain items in time order, enforcing R2, R3, R4, R5, R6, R7, R8."""
     viols: list[dict[str, str]] = []
@@ -240,6 +272,7 @@ def scan_items(items: list[dict[str, Any]], P: PlanParams) -> tuple[list[dict[st
     prev_end = -10**9
     last_trip_end: int | None = None
     between_end: int | None = None
+    idle_spans: list[tuple[int, int]] = []
 
     for it in items:
         xs = int(it["start_s"])
@@ -253,6 +286,8 @@ def scan_items(items: list[dict[str, Any]], P: PlanParams) -> tuple[list[dict[st
                 eff_end = between_end if between_end is not None else last_trip_end
                 if xs - eff_end < P.min_layover_s:
                     viols.append({"rule": "R6", "detail": "insufficient layover"})
+                elif xs - eff_end < P.turn_s:
+                    viols.append({"rule": "R11", "detail": f"recovery {xs - eff_end - P.min_layover_s}s < {P.recovery_s}s"})
             last_trip_end = xe
             between_end = None
         elif last_trip_end is not None and it["type"] != "pullin":
@@ -264,6 +299,8 @@ def scan_items(items: list[dict[str, Any]], P: PlanParams) -> tuple[list[dict[st
 
         if last_end is not None:
             idle = xs - last_end
+            if idle > 0:
+                idle_spans.append((last_end, xs))
             if idle >= P.break_len_s:
                 since = 0
                 max_short_idle = 0
@@ -292,6 +329,14 @@ def scan_items(items: list[dict[str, Any]], P: PlanParams) -> tuple[list[dict[st
 
     if day > P.max_drive_day_s:
         viols.append({"rule": "R5", "detail": f"day_drive={day}s"})
+
+    if items:
+        d_start = int(items[0]["start_s"])
+        d_end = int(items[-1]["end_s"])
+        if P.max_spread_s > 0 and d_end - d_start > P.max_spread_s:
+            viols.append({"rule": "R10", "detail": f"spread={d_end - d_start}s"})
+        if not break_window_ok(d_start, d_end, idle_spans, P):
+            viols.append({"rule": "R12", "detail": "no break inside meal window"})
 
     if P.require_depot:
         if not items or items[0]["type"] != "pullout":

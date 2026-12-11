@@ -165,13 +165,20 @@ def render_coverage_tab(bundle: dict[str, Any] | None) -> None:
     after_pct = float(rts_m.get("coverage_share_after", 0.0)) * 100.0
     walk_used = int(cov_m.get("walk_radius_m", 400))
 
+    share_label = "Population covered" if demand_source == "population" else "Stop-access share (proxy, not people)"
     c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Covered share before (%)", f"{before_pct:.1f}%")
-    c2.metric("Covered share after (%)", f"{after_pct:.1f}%", delta=f"{after_pct - before_pct:+.1f}%")
+    c1.metric(f"{share_label} before (%)", f"{before_pct:.1f}%")
+    c2.metric(f"{share_label} after (%)", f"{after_pct:.1f}%", delta=f"{after_pct - before_pct:+.1f}%")
     c3.metric("Corridors chosen (count)", f"{int(rts_m.get('chosen', 0))} / {int(rts_m.get('candidates', 0))}")
     c4.metric("Vehicles added (vehicles)", f"{int(rts_m.get('vehicles_added', 0))}")
     c5.metric("Gain per vehicle (units/veh)", f"{float(rts_m.get('gain_per_vehicle', 0.0)):.1f}")
 
+    if demand_source == "population":
+        st.caption(
+            f"Demand: residents, {cov_m.get('source_url') or 'population file'} "
+            f"({cov_m.get('demand_clip') or ''}). Side by side, the stop-density proxy gives a stop-access share of "
+            f"{float(cov_m.get('stop_access_share') or 0.0) * 100:.1f}% (geometry near stops, not people)."
+        )
     sel_m = rts_m.get("selection") or {}
     st.markdown(
         f"**{before_pct:.1f}%** of {demand_source} demand lies within **{walk_used} m** of a served stop today; "

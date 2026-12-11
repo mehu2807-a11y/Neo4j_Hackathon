@@ -15,7 +15,7 @@ from fleetkit.config import config_hash, locked_rule_diffs
 from fleetkit.coverage import compute_coverage
 from fleetkit.flow import max_bipartite_matching, prepare_flow
 from fleetkit.graph import load_day_from_store, open_store, persist_graph, persist_ingest, persist_solution
-from fleetkit.ilp import exact_ilp_slice
+from fleetkit.ilp import exact_ilp_slice, ilp_slice_table
 from fleetkit.ingest import load_gtfs_zip
 from fleetkit.metrics import build_metrics, plan_hash
 from fleetkit.model import build_arcs, build_context, deadhead_evidence_pairs
@@ -99,6 +99,7 @@ def run_single_date(
         deterministic = (plan_hash(p2) == p_hash)
 
     sl = exact_ilp_slice(ctx, cfg, warm_segments=rep.segments, prebuilt_arcs=fs.arcs)
+    ilp_rows = ilp_slice_table(ctx, cfg, warm_segments=rep.segments, prebuilt_arcs=fs.arcs, dense=sl)
     prices = price_rules(ctx, fs.chains, cfg, plan, prebuilt_arcs=fs.arcs)
     _, dc_res = scenario_depot_closed(ctx, fs.chains, cfg, plan, rid, prebuilt_arcs=fs.arcs)
     _, el_res = scenario_electric(ctx, fs.chains, cfg, plan, rid)
@@ -110,10 +111,13 @@ def run_single_date(
         cand_zip = Path("data/feeds") / f"{loaded['feed']['id']}.zip"
         if cand_zip.exists():
             zip_guess = cand_zip
+    demand_spec = cov_p.get("demand_spec")
+    if demand_spec is None:
+        demand_spec = ((cfg.get("coverage") or {}).get("demand_files") or {}).get(loaded["feed"]["id"])
     cov_bundle = compute_coverage(
         loaded["stops"],
         loaded["trips"],
-        demand_spec=cov_p.get("demand_spec"),
+        demand_spec=demand_spec,
         feed_path=zip_guess,
         service_date=date_str,
         walk_radius_m=float(cov_p.get("walk_radius_m", 400.0)),
@@ -127,7 +131,7 @@ def run_single_date(
     cov_bundle["meta"] = {
         "store_path": str(store_path),
         "service_date": date_str,
-        "demand_spec": cov_p.get("demand_spec"),
+        "demand_spec": demand_spec,
         "feed_path": str(zip_guess) if zip_guess else None,
     }
 
@@ -232,6 +236,14 @@ def run_single_date(
         graph_info=graph_info,
         total_pipeline_s=total_pipe_s,
     )
+    exact_trips = sum(int(r["trips"]) for r in ilp_rows)
+    metrics["ilp_slices"] = ilp_rows
+    metrics["exactness_statement"] = (
+        f"Exact CP-SAT checks cover {len(ilp_rows)} slices ({exact_trips} trip-slots, up to "
+        f"{max(r['share_of_day_pct'] for r in ilp_rows)}% of the day each); the whole-day statement rests on the "
+        f"lower bound: the plan uses {metrics['chains']} vehicles, at most {metrics['gap_pct']}% above LB "
+        f"{metrics['vehicles_lb']} under R1-R12."
+    )
 
     if persist_to_store:
         db = open_store(store_path)
@@ -297,8 +309,14 @@ def run_experiment(
     dates: list[str],
     cfg: dict[str, Any],
     out_dir: str | Path,
+    store_dir: str | Path = "stores",
+    results_root: str | Path = "results",
 ) -> dict[str, Any]:
-    """Run experiment across feeds x dates; always writes <out_dir>/metrics.json even on failure."""
+    """Run experiment across feeds x dates; always writes <out_dir>/metrics.json even on failure.
+
+    Stores are rebuilt under store_dir and per-run outputs go to results_root/<feed>-<date>;
+    `make verify` points both at a temp directory so committed artifacts are never touched.
+    """
     out_p = Path(out_dir)
     out_p.mkdir(parents=True, exist_ok=True)
     locked_diffs = locked_rule_diffs(cfg)
@@ -309,7 +327,8 @@ def run_experiment(
     for f_spec in feeds:
         try:
             zip_path = resolve_feed_zip(f_spec)
-            store_path = Path("stores") / f"{zip_path.stem}.rl"
+            Path(store_dir).mkdir(parents=True, exist_ok=True)
+            store_path = Path(store_dir) / f"{zip_path.stem}.rl"
         except Exception as exc:
             failures.append({"feed": f_spec, "date": "*", "error": str(exc)})
             continue
@@ -341,7 +360,7 @@ def run_experiment(
                 finally:
                     db.close()
 
-                run_dir = Path("results") / rid
+                run_dir = Path(results_root) / rid
                 bundle = run_single_date(
                     store_path=store_path,
                     date_str=date_str,

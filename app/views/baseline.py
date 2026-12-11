@@ -58,7 +58,7 @@ def render_baseline_tab(bundle: dict[str, Any] | None) -> None:
         else:
             verdict = (
                 f"Chaining the **{blocks} published run groups** under current rules yields **{op_v} vehicles** "
-                f"compared to FleetKit's **{v} vehicles** (**{abs(diff)} more** needed under strict R1-R9 caps on this day; "
+                f"compared to FleetKit's **{v} vehicles** (**{abs(diff)} more** needed under strict R1-R12 caps on this day; "
                 f"**{lb}** lower bound)."
             )
     else:
@@ -102,7 +102,7 @@ def render_baseline_tab(bundle: dict[str, Any] | None) -> None:
             {"Field": "Max concurrent blocks", "Value": str(max_conc if max_conc is not None else "n/a")},
             {"Field": "Operator joins left unused (legal pairs)", "Value": str(unused if unused is not None else 0)},
             {"Field": "Max pairwise merges possible (Hopcroft-Karp)", "Value": str(base.get("max_pairwise_block_merges", 0))},
-            {"Field": "Operator vehicles (blocks chained under R1-R9)", "Value": str(op_v if op_v is not None else "n/a")},
+            {"Field": "Operator vehicles (blocks chained under R1-R12)", "Value": str(op_v if op_v is not None else "n/a")},
             {"Field": "Simple greedy R4 baseline (vehicles)", "Value": str(greedy_v if greedy_v is not None else "n/a")},
             {"Field": "FleetKit optimized fleet (vehicles)", "Value": str(v)},
             {"Field": "Proven lower bound (vehicles)", "Value": str(lb)},

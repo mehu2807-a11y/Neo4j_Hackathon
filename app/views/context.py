@@ -204,7 +204,7 @@ def render_context_tab(bundle: dict[str, Any] | None) -> None:
     depots = plan.get("depots") or []
     routes = sorted({str(t["route_id"]) for t in trips})
     stops = sorted({str(t["start_stop"]) for t in trips} | {str(t["end_stop"]) for t in trips})
-    rules_avail = [p["rule"] for p in (m.get("scenario_detail") or {}).get("rule_price", [])] or ["R2", "R3", "R5", "R7", "R8"]
+    rules_avail = [p["rule"] for p in (m.get("scenario_detail") or {}).get("rule_price", [])] or ["R2", "R3", "R5", "R7", "R8", "R10", "R11"]
     scens_avail = sorted({str(s.get("name")) for s in stats.get("scenarios", []) if s.get("name")}) or ["fleet_min"]
 
     s1, s2, s3 = st.columns(3)

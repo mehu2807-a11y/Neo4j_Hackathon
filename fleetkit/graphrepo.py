@@ -88,6 +88,15 @@ def get_candidate_arcs_as_arcset(
     sd_ctx, sd_meta = get_service_day_context(db, date_str)
     if sd_ctx is None:
         raise RuntimeError(f"ServiceDay {date_str!r} not found in Relate store; run ingest first.")
+    from fleetkit.config import turn_margin_s as _tm
+
+    stored_turn = sd_ctx.get("turn_margin_s")
+    want_turn = _tm(ctx.cfg["rules"])
+    if stored_turn is None or int(stored_turn) != int(want_turn):
+        raise RuntimeError(
+            f"Stale CAN_FOLLOW edges for {date_str!r}: built with turn margin {stored_turn!r}s, rules need {want_turn}s "
+            "(R6 + R11). Rebuild the store with `make rebuild` or `fleetkit graph`."
+        )
 
     # Verify stored depot access exists for date_str when trips & depots exist
     da_rows, da_meta = get_depot_access_table(db, date_str)
@@ -120,7 +129,9 @@ def get_candidate_arcs_as_arcset(
         v_arr = df["to_seq"].to_numpy(dtype=np.int32)
         mask = feas & (u_arr >= 0) & (v_arr < n) & (u_arr < v_arr)
         if max_wait_s is not None and "gap_s" in df.columns:
-            min_lay = int(ctx.cfg["rules"]["min_layover_s"])
+            from fleetkit.config import turn_margin_s
+
+            min_lay = turn_margin_s(ctx.cfg["rules"])
             max_dh = int(ctx.cfg["model"]["max_deadhead_s"])
             gap_arr = df["gap_s"].to_numpy(dtype=np.int64)
             mask = mask & (gap_arr <= (min_lay + max_dh + int(max_wait_s)))

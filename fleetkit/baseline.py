@@ -54,7 +54,7 @@ def _block_groups(ctx: NetworkContext) -> tuple[dict[str, list[int]], list[int]]
 
 
 def _feasible_block_joins(ctx: NetworkContext, P: PlanParams, by_block: dict[str, list[int]]) -> tuple[int, int]:
-    """Return (unused_join_pairs, max_pairwise_block_merges) across published blocks under full R1..R9 rules."""
+    """Return (unused_join_pairs, max_pairwise_block_merges) across published blocks under full R1..R12 rules."""
     if len(by_block) < 2:
         return 0, 0
     items = sorted(

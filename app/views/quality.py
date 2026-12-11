@@ -138,7 +138,7 @@ def render_quality_tab(bundle: dict[str, Any] | None) -> None:
 
     checks_df = pd.DataFrame(
         [
-            {"Check": "Hard-rule violations (R1–R9)", "Measured": f"{viol} violations", "Target": "0", "Verdict": "PASS" if viol == 0 else "FAIL"},
+            {"Check": "Hard-rule violations (R1–R12)", "Measured": f"{viol} violations", "Target": "0", "Verdict": "PASS" if viol == 0 else "FAIL"},
             {"Check": "Timetable coverage", "Measured": f"{cov_pct:.2f}% ({m['trips_covered']}/{tot_tr} trips)", "Target": "100.0%", "Verdict": "PASS" if uncov == 0 else "FAIL"},
             {"Check": "Duplicated trips", "Measured": f"{int(m.get('duplicated_trips', 0))}", "Target": "0", "Verdict": "PASS" if int(m.get("duplicated_trips", 0)) == 0 else "FAIL"},
             {"Check": "Determinism across runs", "Measured": f"{m.get('deterministic')}", "Target": "True", "Verdict": "PASS" if m.get("deterministic") else "FAIL"},
@@ -175,6 +175,17 @@ def render_quality_tab(bundle: dict[str, Any] | None) -> None:
             ]
         )
         st.dataframe(s_df, width="stretch", hide_index=True)
+
+    if m.get("ilp_slices"):
+        st.subheader("Exact CP-SAT slice checks")
+        st.caption(
+            "Gap = heuristic vehicles on the slice vs CP-SAT's proven bound on the same slice. "
+            "Only the first slice is hinted with the plan. A slice never proves the whole day; "
+            "the whole-day claim rests on the lower bound."
+        )
+        st.dataframe(pd.DataFrame(m["ilp_slices"]), width="stretch", hide_index=True)
+        if m.get("exactness_statement"):
+            st.info(m["exactness_statement"])
 
     loss_dec = m.get("loss_breakdown") or {}
     ev_mat = m.get("evaluation_matrix") or {}
@@ -223,7 +234,7 @@ def render_quality_tab(bundle: dict[str, Any] | None) -> None:
     with st.expander("Band A readiness scorecard (§12.4 thresholds vs measured)", expanded=False):
         ba_df = pd.DataFrame(
             [
-                {"Criterion": "Hard legality (R1–R9, 0 uncovered)", "Measured": f"{viol} violations", "Band A limit": "0 violations", "Delta": "MEETS" if viol == 0 and uncov == 0 else "FAIL"},
+                {"Criterion": "Hard legality (R1–R12, 0 uncovered)", "Measured": f"{viol} violations", "Band A limit": "0 violations", "Delta": "MEETS" if viol == 0 and uncov == 0 else "FAIL"},
                 {"Criterion": "Optimality gap vs bound (%)", "Measured": f"{gap_v:.2f}%", "Band A limit": "<= 5.00%", "Delta": "MEETS" if gap_v <= 5.0 else f"{gap_v - 5.0:+.2f} pp above"},
                 {"Criterion": "Deadhead ratio (%)", "Measured": f"{dh_pct_v:.2f}%", "Band A limit": "<= 10.00%", "Delta": "MEETS" if dh_pct_v <= 10.0 else f"{dh_pct_v - 10.0:+.2f} pp above"},
                 {"Criterion": "ILP slice gap (%)", "Measured": f"{ilp_v:.2f}%", "Band A limit": "<= 3.00%", "Delta": "MEETS" if ilp_v <= 3.0 else f"{ilp_v - 3.0:+.2f} pp above"},

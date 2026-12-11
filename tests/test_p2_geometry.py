@@ -40,7 +40,7 @@ def test_p2_geometry_and_deadhead_20_pairs():
     pairs = deadhead_evidence_pairs(ctx, count=20)
     assert len(pairs) == 20
     for p in pairs:
-        assert p["needed_s"] == p["deadhead_s"] + cfg["rules"]["min_layover_s"]
+        assert p["needed_s"] == p["deadhead_s"] + cfg["rules"]["min_layover_s"] + cfg["rules"]["recovery_s"]  # R6 + R11
         if p["possible"]:
             assert p["gap_s"] >= p["needed_s"]
             assert p["deadhead_s"] <= cfg["model"]["max_deadhead_s"]

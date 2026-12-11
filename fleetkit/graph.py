@@ -319,6 +319,9 @@ def persist_graph(
     max_day_s = int(rules_cfg.get("max_drive_day_s", 32400))
     range_km = float(rules_cfg.get("vehicle_range_km", 400.0))
     req_dep = bool(rules_cfg.get("require_depot_start_end", True))
+    from fleetkit.config import turn_margin_s
+
+    turn_s = turn_margin_s(rules_cfg)
 
     compact = compact_arcs_for_store(arcs, top_k=top_k_store)
     pruning_mode = "none" if len(compact.from_idx) == len(arcs.from_idx) else f"top_{top_k_store}_per_trip_plus_route_stop"
@@ -371,11 +374,12 @@ def persist_graph(
             "dh_s": int(dhs),
             "dh_km": round(float(dhk), 4),
             "gap_s": int(ctx.trips[int(v)].start_s) - int(ctx.trips[int(u)].end_s),
+            "slack_s": int(ctx.trips[int(v)].start_s) - int(ctx.trips[int(u)].end_s) - int(dhs) - turn_s,
             "same_route": bool(sr),
             "same_stop": bool(ss),
             "feasible": True,
             "cost_centi": int(cost_c),
-            "candidate_version": 2,
+            "candidate_version": 3,
         }
         for u, v, dhs, dhk, sr, ss, cost_c in zip(
             compact.from_idx.tolist(),
@@ -433,6 +437,7 @@ def persist_graph(
                     deadhead_s: r.dh_s,
                     deadhead_km: r.dh_km,
                     gap_s: r.gap_s,
+                    slack_s: r.slack_s,
                     same_route: r.same_route,
                     same_stop: r.same_stop,
                     feasible: r.feasible,
@@ -449,13 +454,17 @@ def persist_graph(
             SET sd.graph_built = true,
                 sd.arcs_solver = $arcs_solver,
                 sd.arcs_store = $arcs_store,
-                sd.pruning = $pruning
+                sd.pruning = $pruning,
+                sd.turn_margin_s = $turn_s,
+                sd.model_version = $model_version
             """,
             {
                 "date": date_str,
                 "arcs_solver": int(len(arcs.from_idx)),
                 "arcs_store": int(len(can_follow_rows)),
                 "pruning": pruning_mode,
+                "turn_s": int(turn_s),
+                "model_version": int(__import__("fleetkit.config", fromlist=["MODEL_VERSION"]).MODEL_VERSION),
             },
         )
     finally:

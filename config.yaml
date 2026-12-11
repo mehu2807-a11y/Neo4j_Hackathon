@@ -11,6 +11,10 @@ rules:                              # all locked
   require_same_depot: true
   vehicle_range_km: 400
   spare_percentile: 95
+  max_spread_s: 46800               # R10 duty spread, pullout start to pullin end (13 h)
+  recovery_s: 300                   # R11 recovery at the terminus, on top of the R6 margin
+  break_window_start_s: 39600       # R12 meal-break window start (11:00)
+  break_window_len_s: 0             # R12 window length; 0 = off (default)
 
 model:                              # tunable (defaults only in the builder phase)
   deadhead_speed_kmh: 24
@@ -34,7 +38,7 @@ model:                              # tunable (defaults only in the builder phas
   slack_target_s: 300
   cluster_lns_rounds: 3
   polish_work_budget: 1200000
-  optimize_time_budget_s: 16.5
+  optimize_work_budget: 16.5        # nominal work units converted to integer pack/pass counts (no wall clock)
   use_osrm: false
 
 sim:
@@ -56,6 +60,10 @@ electric:                           # scenario inputs
 scenario:
   cut_k: 5
   closed_depot: auto                # "auto" = the depot with the most chains
+
+coverage:                           # demand used by coverage screening
+  demand_files:                     # feed id -> lat/lon/population CSV (data/SOURCES.md); missing -> stop-density proxy
+    madison: data/demand/madison_census2020_blocks.csv
 
 experiment:
   determinism_recheck: true

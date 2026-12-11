@@ -122,6 +122,10 @@ def test_check_py_detects_tampered_plan_params_against_config(tmp_path: Path):
             "speed_kmh": float(cfg["model"]["deadhead_speed_kmh"]),
             "time_factor": float(cfg["model"]["time_factor"]),
             "charge_s": 0,
+            "recovery_s": int(r["recovery_s"]),
+            "max_spread_s": int(r["max_spread_s"]),
+            "break_window_start_s": int(r["break_window_start_s"]),
+            "break_window_len_s": int(r["break_window_len_s"]),
         },
         "depots": [{"id": "D1", "name": "D1", "lat": 43.07, "lon": -89.40}],
         "trips": [
@@ -170,6 +174,12 @@ def test_check_py_detects_tampered_plan_params_against_config(tmp_path: Path):
     chk_out = json.loads(out_path.read_text(encoding="utf-8"))
     assert not chk_out["ok"]
     assert "R0" in chk_out["per_rule"]
+
+    # A plan that silently drops the new R10 key must also be refused against the locked config.
+    no_spread = copy.deepcopy(plan)
+    del no_spread["params"]["max_spread_s"]
+    res_ns = check_plan(no_spread, expected_rules=r)
+    assert not res_ns["ok"] and "R0" in res_ns["per_rule"]
 
 
 def test_documented_scenario_cypher_runs_on_clean_store_copy(tmp_path: Path):

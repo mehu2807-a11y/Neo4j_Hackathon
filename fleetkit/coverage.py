@@ -142,6 +142,12 @@ def load_demand_points(
     if spec_str and low not in ("none", "proxy", "ghsl", "auto"):
         p = Path(spec_str)
         pts = _parse_demand_csv(p)
+        try:
+            cols = {c.strip().lower() for c in pd.read_csv(p, nrows=0).columns}
+        except Exception:  # pragma: no cover - header already parsed above
+            cols = set()
+        if "population" in cols or "pop" in cols:
+            return pts, "population", f"Residential population file ({p.name}, {len(pts)} points)"
         return pts, "csv", f"CSV demand file ({p.name}, {len(pts)} points)"
 
     if low == "ghsl":
@@ -760,6 +766,14 @@ def exact_select_corridors(
     return out, sel_meta
 
 
+POPULATION_SOURCES: dict[str, str] = {
+    "madison_census2020_blocks.csv": (
+        "US Census Bureau, 2020 Decennial Census (P.L. 94-171) block POP100 via TIGERweb "
+        "tigerWMS_Census2020 layer 10 (public domain); see data/SOURCES.md"
+    ),
+}
+
+
 def compute_coverage(
     stops: list[Stop],
     trips: list[Trip],
@@ -783,7 +797,9 @@ def compute_coverage(
         raise ValueError("Cannot compute coverage without stops.")
     cfg_use = cfg or DEFAULT_CONFIG
     veh_year_usd = float(cfg_use.get("cost", {}).get("vehicle_year_usd", 300_000))
-    dwell_min = float(cfg_use.get("rules", {}).get("min_layover_s", 300)) / 60.0
+    dwell_min = (
+        float(cfg_use.get("rules", {}).get("min_layover_s", 300)) + float(cfg_use.get("rules", {}).get("recovery_s", 0))
+    ) / 60.0
 
     cov_warnings: list[str] = []
     demand_pts, demand_source, demand_note = load_demand_points(demand_spec, data_dir=data_dir)
@@ -807,6 +823,21 @@ def compute_coverage(
         np.array([s.lon for s in served_stops], dtype=float),
     )
 
+    clip_note = None
+    if demand_pts:
+        # Clip population to the transit service area: stop-network bounding box + 1.5 km.
+        d_arr = np.array(demand_pts, dtype=float)
+        d_xy = proj.to_xy(d_arr[:, 0], d_arr[:, 1])
+        lo = all_stop_xy.min(axis=0) - 1500.0
+        hi = all_stop_xy.max(axis=0) + 1500.0
+        keep = np.all((d_xy >= lo) & (d_xy <= hi), axis=1)
+        tot_all = float(d_arr[:, 2].sum())
+        demand_pts = [tuple(map(float, r)) for r in d_arr[keep]]
+        clip_note = (
+            f"clipped to stop bounding box + 1.5 km: {int(keep.sum())}/{len(keep)} points, "
+            f"{float(d_arr[keep, 2].sum()):,.0f} of {tot_all:,.0f} weight"
+        )
+
     grid = _build_grid_and_demand(
         proj,
         all_stop_xy,
@@ -815,6 +846,13 @@ def compute_coverage(
         demand_source,
         walk_radius_m,
     )
+    # Always also compute the stop-density proxy share, reported as stop_access_share (never as people).
+    if demand_source == "proxy":
+        stop_access_share = round(float(grid["covered_share"]), 4)
+    else:
+        stop_access_share = round(
+            float(_build_grid_and_demand(proj, all_stop_xy, served_xy, [], "proxy", walk_radius_m)["covered_share"]), 4
+        )
 
     # Existing route polylines & route endpoints for feeder grounding and overlap filtering
     existing_routes: list[dict[str, Any]] = []
@@ -909,6 +947,12 @@ def compute_coverage(
         "covered_share": cov_share_before,
         "walk_radius_m": int(round(walk_radius_m)),
         "demand_source": demand_source,
+        "resolution_m": int(CELL_SIZE_M),
+        "source_url": POPULATION_SOURCES.get(Path(str(demand_spec)).name) if demand_spec else None,
+        "covered_share_population": cov_share_before if demand_source == "population" else None,
+        "stop_access_share": stop_access_share,
+        "demand_clip": clip_note,
+        "metric_name": "covered_share_population" if demand_source == "population" else "stop_access_share",
     }
     routes_metrics = {
         "candidates": len(candidates),

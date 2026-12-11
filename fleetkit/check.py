@@ -27,7 +27,7 @@ def _haversine_km(a: list[float] | tuple[float, float], b: list[float] | tuple[f
 
 
 def check_plan(plan: dict[str, Any], *, expected_rules: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Verify R1 through R9 directly from plan.json items and parameters, plus optional locked rule checks."""
+    """Verify R1 through R12 directly from plan.json items and parameters, plus optional locked rule checks."""
     params = plan["params"]
     min_layover_s = int(params["min_layover_s"])
     transfer_stop_s = int(params["transfer_stop_s"])
@@ -40,6 +40,11 @@ def check_plan(plan: dict[str, Any], *, expected_rules: dict[str, Any] | None = 
     speed_kmh = float(params["speed_kmh"])
     time_factor = float(params["time_factor"])
     charge_s = int(params.get("charge_s", 0))
+    # R10-R12 (model_version 2). Older plans without these keys are checked with them off.
+    recovery_s = int(params.get("recovery_s", 0))
+    max_spread_s = int(params.get("max_spread_s", 0))
+    bw_start = int(params.get("break_window_start_s", 0))
+    bw_len = int(params.get("break_window_len_s", 0))
 
     violations: list[dict[str, Any]] = []
 
@@ -54,10 +59,17 @@ def check_plan(plan: dict[str, Any], *, expected_rules: dict[str, Any] | None = 
             ("break_len_s", "break_len_s", int),
             ("max_drive_day_s", "max_drive_day_s", int),
             ("require_same_depot", "require_same_depot", bool),
+            ("recovery_s", "recovery_s", int),
+            ("max_spread_s", "max_spread_s", int),
+            ("break_window_start_s", "break_window_start_s", int),
+            ("break_window_len_s", "break_window_len_s", int),
         )
         for pk, rk, cast in rule_pairs:
             if rk in expected_rules and expected_rules[rk] is not None:
                 exp_val = cast(expected_rules[rk])
+                if params.get(pk) is None:
+                    add_v("R0", 0, f"plan.params['{pk}'] missing; config rule '{rk}'={exp_val!r}")
+                    continue
                 got_val = cast(params.get(pk))
                 if got_val != exp_val:
                     add_v("R0", 0, f"plan.params['{pk}']={got_val!r} differs from config rule '{rk}'={exp_val!r}")
@@ -182,6 +194,12 @@ def check_plan(plan: dict[str, Any], *, expected_rules: dict[str, Any] | None = 
                     last_move_end = between[-1]["end_s"] if between else last_trip["end_s"]
                     if xs - int(last_move_end) < min_layover_s:
                         add_v("R6", cid, f"layover {xs - int(last_move_end)}s < {min_layover_s}s before trip {x.get('trip_id')}")
+                    elif xs - int(last_move_end) < min_layover_s + recovery_s:
+                        add_v(
+                            "R11",
+                            cid,
+                            f"recovery {xs - int(last_move_end) - min_layover_s}s < {recovery_s}s before trip {x.get('trip_id')}",
+                        )
                 last_trip = x
                 between = []
             elif last_trip is not None and xtype != "pullin":
@@ -199,6 +217,7 @@ def check_plan(plan: dict[str, Any], *, expected_rules: dict[str, Any] | None = 
         r3_flagged = False
         r7_flagged = False
 
+        idle_spans: list[tuple[int, int]] = []
         for x in items:
             if x["type"] == "charge":
                 km_since_charge = 0.0
@@ -208,6 +227,8 @@ def check_plan(plan: dict[str, Any], *, expected_rules: dict[str, Any] | None = 
             xe = int(x["end_s"])
             if last_drive_end is not None:
                 idle = xs - last_drive_end
+                if idle > 0:
+                    idle_spans.append((last_drive_end, xs))
                 if idle >= break_len_s:
                     since_break = 0
                     max_short_idle = 0
@@ -232,6 +253,18 @@ def check_plan(plan: dict[str, Any], *, expected_rules: dict[str, Any] | None = 
 
         if day_drive > max_drive_day_s:
             add_v("R5", cid, f"daily driving {day_drive}s > limit {max_drive_day_s}s")
+
+        # R10: duty spread from first item start (pullout) to last item end (pullin)
+        d_start = int(items[0]["start_s"])
+        d_end = int(items[-1]["end_s"])
+        if max_spread_s > 0 and d_end - d_start > max_spread_s:
+            add_v("R10", cid, f"spread {d_end - d_start}s > limit {max_spread_s}s")
+
+        # R12: a duty spanning the whole meal window needs a >= break_len_s idle period inside it
+        if bw_len > 0 and d_start <= bw_start and d_end >= bw_start + bw_len:
+            bw_end = bw_start + bw_len
+            if not any(min(b, bw_end) - max(a, bw_start) >= break_len_s for a, b in idle_spans):
+                add_v("R12", cid, f"no {break_len_s}s break inside window {bw_start}-{bw_end}s")
 
     per_rule: dict[str, int] = {}
     for v in violations:

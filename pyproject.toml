@@ -31,3 +31,4 @@ include = ["fleetkit*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+markers = ["slow: solver runs on a real-feed slice (tens of seconds)"]

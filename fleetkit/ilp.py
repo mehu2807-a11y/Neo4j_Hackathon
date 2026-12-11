@@ -1,4 +1,4 @@
-"""Exact OR-Tools CP-SAT / ILP slice check with full hard side rules R1..R9 (spec §9.6, F11)."""
+"""Exact OR-Tools CP-SAT / ILP slice check with hard side rules R1..R11 (R12 meal window not modelled in the slice; it is off by default) (spec §9.6, F11)."""
 
 from __future__ import annotations
 
@@ -32,6 +32,10 @@ class SliceResult:
     status: str
     solve_seconds: float
     warning: str | None = None
+    label: str = "dense_largest_routes"
+    hinted: bool = True
+    heuristic_vehicles: int | None = None
+    gap_to_bound_pct: float | None = None
 
 
 def select_slice_indices(ctx: NetworkContext, trip_cap: int, max_routes: int = 4) -> tuple[list[int], list[str]]:
@@ -87,12 +91,20 @@ def exact_ilp_slice(
     cfg: dict[str, Any],
     warm_segments: list[BuiltChain] | None = None,
     prebuilt_arcs: ArcSet | None = None,
+    *,
+    indices: list[int] | None = None,
+    label: str = "dense_largest_routes",
+    use_hint: bool = True,
 ) -> SliceResult:
-    """Solve an exact OR-Tools CP-SAT model on a <=ilp_trip_cap slice with all rules R1..R9."""
+    """Solve an exact OR-Tools CP-SAT model on a <=ilp_trip_cap slice with rules R1..R11."""
     trip_cap = int(cfg["model"]["ilp_trip_cap"])
     max_routes = int(cfg["model"].get("ilp_slice_routes", 4))
     time_limit_s = float(cfg["model"]["ilp_time_limit_s"])
-    idx, used_routes = select_slice_indices(ctx, trip_cap, max_routes=max_routes)
+    if indices is None:
+        idx, used_routes = select_slice_indices(ctx, trip_cap, max_routes=max_routes)
+    else:
+        idx = sorted(int(i) for i in indices)
+        used_routes = sorted({ctx.trips[i].route_id for i in idx})
     n = len(idx)
 
     # Fast-path flow + repair on the exact same slice (projected from Relate prebuilt_arcs when available)
@@ -164,6 +176,7 @@ def exact_ilp_slice(
                 merges_done=rep.merges_done,
             )
     flow_repaired = len(rep.segments)
+    heuristic_v = flow_repaired
 
     trips_sub = [{"start_s": ctx.trips[gi].start_s, "end_s": ctx.trips[gi].end_s} for gi in idx]
     conc_lb = concurrency_sweep(trips_sub)
@@ -292,6 +305,17 @@ def exact_ilp_slice(
         model.Add(day[i] + pi_s[(i, d)] <= max_day).OnlyEnforceIf(qv)
         model.Add(dist[i] + pi_km100[(i, d)] <= range_100).OnlyEnforceIf(qv)
 
+    # R10: duty spread. first[i] = pullout start time of the chain holding trip i.
+    max_spread = int(P.max_spread_s)
+    if max_spread > 0:
+        first = [model.NewIntVar(-86400, 4 * 86400, f"first_{i}") for i in range(n)]
+        for (d, i), pv in po_vars.items():
+            model.Add(first[i] == start_s[i] - po_s[(d, i)]).OnlyEnforceIf(pv)
+        for (i, d), qv in pi_vars.items():
+            model.Add(end_s[i] + pi_s[(i, d)] - first[i] <= max_spread).OnlyEnforceIf(qv)
+        for e_id, (u, v, _, _) in enumerate(arc_edges):
+            model.Add(first[v] == first[u]).OnlyEnforceIf(x_vars[e_id])
+
     for e_id, (u, v, dhs, dhk100) in enumerate(arc_edges):
         xv = x_vars[e_id]
         idle = start_s[v] - end_s[u] - dhs
@@ -337,7 +361,7 @@ def exact_ilp_slice(
             used_x.add((a, b))
         if not all_hints_valid:
             break
-    if all_hints_valid:
+    if all_hints_valid and use_hint:
         for k, pv in po_vars.items():
             model.AddHint(pv, 1 if k in used_po else 0)
         for k, qv in pi_vars.items():
@@ -347,7 +371,7 @@ def exact_ilp_slice(
 
     model.Minimize(veh_expr)
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = min(time_limit_s, 20.0)
+    solver.parameters.max_deterministic_time = min(time_limit_s, 20.0)  # deterministic, machine-independent
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = int(cfg["sim"]["seed"])
     status_code = solver.Solve(model)
@@ -366,6 +390,7 @@ def exact_ilp_slice(
         gap_pct = round(((flow_repaired - ilp_bound) / max(ilp_bound, 1)) * 100.0, 2)
         status_name = solver.StatusName(status_code)
 
+    gap_bound = round(((heuristic_v - ilp_bound) / max(ilp_bound, 1)) * 100.0, 2)
     return SliceResult(
         trips=n,
         routes=used_routes,
@@ -377,4 +402,84 @@ def exact_ilp_slice(
         status=status_name,
         solve_seconds=elapsed,
         warning=slice_warning,
+        label=label,
+        hinted=bool(use_hint),
+        heuristic_vehicles=heuristic_v,
+        gap_to_bound_pct=gap_bound,
     )
+
+
+def _worst_route_indices(ctx: NetworkContext, warm_segments: list[BuiltChain] | None, cap: int) -> list[int]:
+    """Routes whose trips sit on the plan's highest-deadhead-per-trip chains, packed up to cap trips."""
+    by_route: dict[str, list[int]] = {}
+    for i, t in enumerate(ctx.trips):
+        by_route.setdefault(t.route_id, []).append(i)
+    score: dict[str, list[float]] = {}
+    for seg in warm_segments or []:
+        per = float(seg.deadhead_km) / max(1, len(seg.ids))
+        for gi in seg.ids:
+            score.setdefault(ctx.trips[gi].route_id, []).append(per)
+    ranked = sorted(by_route, key=lambda r: (-(sum(score.get(r, [0.0])) / max(1, len(score.get(r, [0.0])))), r))
+    out: list[int] = []
+    for r in ranked:
+        if len(out) + len(by_route[r]) <= cap:
+            out.extend(by_route[r])
+        if len(out) >= int(cap * 0.6):
+            break
+    return sorted(out) or sorted(by_route[ranked[0]][:cap])
+
+
+def ilp_slice_table(
+    ctx: NetworkContext,
+    cfg: dict[str, Any],
+    warm_segments: list[BuiltChain] | None = None,
+    prebuilt_arcs: ArcSet | None = None,
+    dense: SliceResult | None = None,
+) -> list[dict[str, Any]]:
+    """Three exact checks: dense largest routes (hinted), seeded random 10% (no hint), worst routes (no hint).
+
+    Each row's gap_to_bound_pct compares the heuristic on that slice with CP-SAT's proven bound, so a
+    0% row means the heuristic is provably minimal on that slice only. No row says anything about the
+    whole plan; the whole-day statement rests on the lower bound.
+    """
+    import random as _random
+
+    cap = min(int(cfg["model"]["ilp_trip_cap"]), 200)
+    rows: list[SliceResult] = []
+    rows.append(dense if dense is not None else exact_ilp_slice(ctx, cfg, warm_segments=warm_segments, prebuilt_arcs=prebuilt_arcs))
+    rng = _random.Random(int(cfg["sim"]["seed"]))
+    k = min(cap, max(20, int(round(0.10 * len(ctx.trips)))))
+    rand_idx = sorted(rng.sample(range(len(ctx.trips)), k)) if len(ctx.trips) > k else list(range(len(ctx.trips)))
+    rows.append(
+        exact_ilp_slice(
+            ctx, cfg, warm_segments=None, prebuilt_arcs=prebuilt_arcs, indices=rand_idx, label="random_10pct_seed42", use_hint=False
+        )
+    )
+    rows.append(
+        exact_ilp_slice(
+            ctx,
+            cfg,
+            warm_segments=None,
+            prebuilt_arcs=prebuilt_arcs,
+            indices=_worst_route_indices(ctx, warm_segments, cap),
+            label="worst_deadhead_routes",
+            use_hint=False,
+        )
+    )
+    total = max(1, len(ctx.trips))
+    return [
+        {
+            "slice": r.label,
+            "trips": r.trips,
+            "share_of_day_pct": round(100.0 * r.trips / total, 1),
+            "routes": len(r.routes),
+            "hinted_with_plan": r.hinted,
+            "status": r.status,
+            "heuristic_vehicles": r.heuristic_vehicles,
+            "cpsat_vehicles": r.ilp_vehicles,
+            "cpsat_bound": r.ilp_bound,
+            "gap_to_bound_pct": r.gap_to_bound_pct,
+            "seconds": r.solve_seconds,
+        }
+        for r in rows
+    ]

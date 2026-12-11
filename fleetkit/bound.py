@@ -40,6 +40,37 @@ def concurrency_sweep(trips: list[dict[str, Any]]) -> int:
     return best
 
 
+def spread_window_lb(trips: list[dict[str, Any]], max_spread_s: int) -> int:
+    """Valid R10 lower bound: every duty lives inside one window of length max_spread_s.
+
+    At each trip start time t, the trips active at t need distinct duties, and each duty's
+    [pullout, pullin] window (length <= max_spread_s) must contain t. Covering point demands
+    with fixed-length windows has the consecutive-ones property, so the left-to-right greedy
+    (open just enough new windows at each point) is optimal for that relaxation.
+    """
+    if not trips:
+        return 0
+    if max_spread_s <= 0:
+        return concurrency_sweep(trips)
+    starts = sorted({int(t["start_s"]) for t in trips})
+    ivs = sorted((int(t["start_s"]), int(t["end_s"])) for t in trips)
+    demand: list[tuple[int, int]] = []
+    import bisect as _bis
+
+    st_sorted = [a for a, _ in ivs]
+    for p in starts:
+        hi = _bis.bisect_right(st_sorted, p)
+        demand.append((p, sum(1 for a, b in ivs[:hi] if b > p)))
+    opened: list[tuple[int, int]] = []  # (window start, count)
+    total = 0
+    for p, need in demand:
+        active = sum(c for a, c in opened if p - a <= max_spread_s)
+        if need > active:
+            opened.append((p, need - active))
+            total += need - active
+    return total
+
+
 def brute_force_concurrency(trips: list[dict[str, Any]]) -> int:
     """O(n^2) independent reference for T04 verification."""
     best = 0
@@ -86,7 +117,7 @@ def _min_drive_hours_bound(
 
     tf = float(params.get("time_factor", 1.2))
     spd = float(params.get("speed_kmh", 24.0))
-    min_lay = int(params.get("min_layover_s", 300))
+    min_lay = int(params.get("min_layover_s", 300)) + int(params.get("recovery_s", 0))  # R6 + R11
     req_dep = bool(params.get("require_depot", True) and depots)
 
     # Index unique stop geometries/identifiers to build exact O(|S|^2) deadhead floor once
@@ -292,7 +323,7 @@ def uncapped_path_cover_lb(trips: list[dict[str, Any]], params: dict[str, Any]) 
 
     tf = float(params.get("time_factor", 1.2))
     spd = float(params.get("speed_kmh", 24.0))
-    min_lay = int(params.get("min_layover_s", 300))
+    min_lay = int(params.get("min_layover_s", 300)) + int(params.get("recovery_s", 0))  # R6 + R11
     max_dh_s = int(params.get("max_deadhead_s", 3600))
 
     stop_keys: list[tuple[float, float, str, str]] = []
@@ -387,7 +418,8 @@ def lower_bound(plan: dict[str, Any], lb_cover: int | None = None) -> dict[str, 
         trips, depots, params, base_lb, warnings_out=bound_warnings
     )
 
-    lb = max(base_lb, lb_hours)
+    lb_spread = spread_window_lb(trips, int(params.get("max_spread_s", 0) or 0))
+    lb = max(base_lb, lb_hours, lb_spread)
     v = len(plan["chains"])
     gap_pct = round(((v - lb) / max(lb, 1)) * 100.0, 2)
     gap_conc_pct = round(((v - (conc + lb_entry)) / max(conc + lb_entry, 1)) * 100.0, 2)
@@ -400,13 +432,14 @@ def lower_bound(plan: dict[str, Any], lb_cover: int | None = None) -> dict[str, 
         "lb_hours_trips_only": lb_hours_trips,
         "min_total_drive_hours": min_total_drive_h,
         "lb_cover": int(lb_cover),
+        "lb_spread": int(lb_spread),
         "lb": lb,
         "gap_pct": gap_pct,
         "gap_pct_concurrency_only": gap_conc_pct,
         "unreachable_from_depot": unreachable,
         "valid": v >= lb,
         "warnings": bound_warnings,
-        "note": "LB = max(concurrency+entry, ceil(min_R5_R6_drive_s / R5_limit), path_cover)",
+        "note": "LB = max(concurrency+entry, ceil(min_R5_R6_drive_s / R5_limit), path_cover, R10 spread-window cover)",
     }
 
 
