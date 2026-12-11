@@ -81,8 +81,10 @@ def test_app_demo_mode_multi_tabs_and_metrics(monkeypatch):
     warning_texts = "\n".join(w.value for w in at.warning)
     assert "optimal only within generated candidate corridors" in warning_texts
     assert "Headway is a choice" in warning_texts
+    # Either measured population (labelled with its source) or a loudly flagged proxy; never unlabelled.
     error_texts = "\n".join(e.value for e in at.error)
-    assert "Demand is a proxy" in error_texts
+    caption_texts = "\n".join(c.value for c in at.caption)
+    assert ("Demand is a proxy" in error_texts) or ("Demand: residents" in caption_texts)
 
 
 def test_app_empty_state_and_question_controls(monkeypatch):

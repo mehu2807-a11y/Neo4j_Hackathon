@@ -230,8 +230,21 @@ def test_parity_and_anti_bypass_pipeline_uses_relate(tmp_path: Path, monkeypatch
     monkeypatch.setattr(model_mod, "build_arcs", _forbid)
     monkeypatch.setattr(flow_mod, "build_arcs", _forbid)
     monkeypatch.setattr(opt_mod, "build_arcs", _forbid)
-    monkeypatch.setattr(ilp_mod, "build_arcs", _forbid)
     monkeypatch.setattr(pipe_mod, "build_arcs", _forbid)
+
+    # The exact-check slices (fleetkit/ilp.py) deliberately rebuild ALL legal transitions inside each
+    # small slice so their CP-SAT bound describes the rules, not a pruned network. That is the one allowed
+    # in-memory build, and only for an explicit trip subset; a whole-day build still fails the test.
+    _real_build = build_arcs  # the real builder, imported before patching
+    slice_builds: list[int] = []
+
+    def _slice_only(ctx_, *args, trip_indices=None, **kwargs):
+        if trip_indices is None:
+            raise AssertionError("In-memory build_arcs bypassed Relate (whole-day build)!")
+        slice_builds.append(len(trip_indices))
+        return _real_build(ctx_, *args, trip_indices=trip_indices, **kwargs)
+
+    monkeypatch.setattr(ilp_mod, "build_arcs", _slice_only)
 
     res_rel = run_single_date(
         store_path=rl, date_str="2026-12-10", cfg=cfg, out_dir=out_rel, run_id="p_rel", persist_to_store=True, use_relate_graph=True
@@ -249,6 +262,7 @@ def test_parity_and_anti_bypass_pipeline_uses_relate(tmp_path: Path, monkeypatch
     assert abs(float(m_rel["deadhead_km"]) - float(m_mem["deadhead_km"])) < 1e-6
     assert m_rel["plan_hash"] == m_mem["plan_hash"]
     assert check_plan(res_rel["plan"])["ok"] is True
+    assert slice_builds, "exactness slices should have run"
 
 
 def test_madison_store_copy_parity_and_anti_bypass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
