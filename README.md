@@ -101,19 +101,49 @@ The second query returns the same arc count as the "read by solver" column below
 Rules R1-R12 (R10 13 h duty spread, R11 5 min recovery, R12 optional meal window) are defined in [docs/MODEL-SPEC.md](docs/MODEL-SPEC.md). A "vehicle" here is one bus with one driver duty: the model has no mid-day driver relief, so R10 limits the whole vehicle day.
 
 <!-- BEGIN_SYNC:BENCHMARKS -->
+| Run | Trips | FleetKit vehicles | Lower bound | Gap to bound | Band (internal) | Published `block_id` groups | Operator groups chained under R1-R12 | Saved vs chained groups | Deadhead share | `CAN_FOLLOW` read by solver from Relate / all legal links | Legal (independent checker) |
+| --- | ---: | ---: | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| `madison-2026-12-10` | 1,704 | **204** | 153 | 33.33% | Fail | 211 | 245 | 41 | 13.30% | 477,622 / 477,622 (`none`) | yes |
+| `madison-2026-12-12` | 943 | **108** | 77 | 40.26% | Fail | 79 | 119 | 11 | 10.07% | 32,490 / 142,596 (`top_30_per_trip_plus_route_stop`) | yes |
+| `madison-2026-12-13` | 819 | **100** | 69 | 44.93% | Fail | 62 | 112 | 12 | 10.53% | 26,519 / 106,742 (`top_30_per_trip_plus_route_stop`) | yes |
+| `kingston-2026-12-10` | 1,485 | **134** | 88 | 52.27% | Fail | 103 | 192 | 58 | 8.69% | 405,550 / 405,550 (`none`) | yes |
 <!-- END_SYNC:BENCHMARKS -->
 
 <!-- BEGIN_SYNC:FINDINGS -->
+- **Which rule binds hardest (Madison weekday):** `R10` costs **45 vehicles** ($13,500,000/yr (illustrative: 300,000 USD per vehicle-year, editable in the app)). The duty-spread rule R10 alone costs 45 and recovery R11 costs at least 8 (R11 is priced on the stored R6+R11 arcs, so its price is a floor). Duties use 88.1% of the 13 h spread and 75.1% of the 9 h driving cap on average.
+- **Baseline audit:** the feed publishes 211 `block_id` run groups (at most 125 running at once). Those groups are not vehicles. Chaining them with the same rules and repair path FleetKit uses needs **245** vehicles; FleetKit needs **204** (41 fewer). Saturday: 119 vs 108.
+- **Depot closure:** closing `D2` needs 220 vehicles (+16), +4348.0 km deadhead per day, legal=True.
+- **Fleet cut:** removing 5 vehicles drops 14 trips after rider-weighted rescue of 11 (0.208% of proxy rider weight).
+- **Coverage (population, not proxy):** 67.6% of service-area residents (2020 Census blocks) live within 400 m of a stop served that day; the stop-density proxy would say 77.5%. The best corridor set (1 corridor, +5 vehicles, exact CP-SAT over 27 candidates) lifts it to 68.8%, 1124.2 residents per added vehicle.
+- **Graph is the candidate source:** the solver read 477,622 `CAN_FOLLOW` edges from Relate (store holds 477,622, pruning `none`), 3,408 `DEPOT_ACCESS` edges, query time 12.3109 s.
 <!-- END_SYNC:FINDINGS -->
 
 **What each rule costs** (vehicles saved if that one rule alone were dropped; prices are illustrative):
 
 <!-- BEGIN_SYNC:RULES -->
+| Rule relaxed (one at a time, Madison weekday) | Vehicles without the rule | Vehicles the rule costs | Illustrative cost |
+| --- | ---: | ---: | --- |
+| R10 | 159 | **45** | $13,500,000/yr (illustrative: 300,000 USD per vehicle-year, editable in the app) |
+| R11 | 196 | **8** | $2,400,000/yr (illustrative: 300,000 USD per vehicle-year, editable in the app) |
+| R2 | 196 | **8** | $2,400,000/yr (illustrative: 300,000 USD per vehicle-year, editable in the app) |
+| R3 | 201 | **3** | $900,000/yr (illustrative: 300,000 USD per vehicle-year, editable in the app) |
+| R5 | 204 | **0** | $0/yr (illustrative: 300,000 USD per vehicle-year, editable in the app) |
+| R7 | 204 | **0** | $0/yr (illustrative: 300,000 USD per vehicle-year, editable in the app) |
+| R8 | 204 | **0** | $0/yr (illustrative: 300,000 USD per vehicle-year, editable in the app) |
+
+Kingston weekday, same method: R2=2, R3=0, R5=0, R7=0, R8=0, R10=40, R11=12 vehicles.
 <!-- END_SYNC:RULES -->
 
 **How exact is it?** The plan is not claimed optimal. It is reported as "within X% of a valid lower bound under R1-R12". Exact CP-SAT checks run on three slices:
 
 <!-- BEGIN_SYNC:EXACT -->
+| Slice (Madison weekday) | Trips | Share of day | Hinted with plan | CP-SAT status | Heuristic | Proven bound (CP-SAT, or the valid cut if UNKNOWN) | Gap to bound | Seconds |
+| --- | ---: | ---: | :---: | --- | ---: | ---: | ---: | ---: |
+| `dense_largest_routes` | 199 | 11.7% | yes | FEASIBLE | 17 | 12 | 41.67% | 82.304 |
+| `random_10pct_seed42` | 170 | 10.0% | no | UNKNOWN | 32 | 20 | 60.0% | 79.463 |
+| `worst_deadhead_routes` | 150 | 8.8% | no | UNKNOWN | 42 | 35 | 20.0% | 75.233 |
+
+Exact CP-SAT checks cover 3 slices (519 trip-slots, up to 11.7% of the day each); the whole-day statement rests on the lower bound: the plan uses 204 vehicles, at most 33.33% above LB 153 under R1-R12. No slice proves the whole plan, and FleetKit never calls the plan optimal.
 <!-- END_SYNC:EXACT -->
 
 ## What changed after review

@@ -5,80 +5,83 @@
   "feed": "madison",
   "service_date": "2026-12-13",
   "day_type": "sunday",
-  "created_utc": "2026-12-10T21:41:59Z",
-  "config_hash": "sha256:d236577854bb0973319649f31f3d2b745db9d42728cca5d67ad206d759a4ccb9",
-  "code_git_sha": "4a4fe70",
-  "dirty": true,
+  "created_utc": "2026-12-11T20:55:35Z",
+  "config_hash": "sha256:e02f6762cf1eccccd3898db7e00fe8b0c9be7b31da6f3be8d83d78cd8f9f2d16",
+  "code_git_sha": "7eba6cb",
+  "dirty": false,
   "trips_total": 819,
   "trips_expanded": 819,
   "trips_covered": 819,
-  "chains": 71,
+  "chains": 100,
   "vehicles_block_id": 62,
-  "vehicles_lb": 65,
-  "gap_pct": 9.23,
-  "vehicles_saved": 6,
+  "vehicles_lb": 69,
+  "gap_pct": 44.93,
+  "vehicles_saved": 12,
   "in_service_km": 14608.7,
-  "deadhead_km": 1135.3,
-  "deadhead_ratio": 0.0777,
-  "empty_minutes": 3569.4,
+  "deadhead_km": 1537.7,
+  "deadhead_ratio": 0.1053,
+  "empty_minutes": 4870.4,
   "rule_violations": 0,
   "uncovered_trips": 0,
-  "max_chain_drive_s": 32388,
-  "drive_balance_stdev": 0.0442,
-  "spares_p95": 2,
-  "broken_chain_pct": 1.761,
-  "graph_s": 1.41,
-  "solve_s": 11.31,
-  "optimization_s": 9.9,
-  "total_pipeline_s": 77.77,
+  "max_chain_drive_s": 32345,
+  "drive_balance_stdev": 0.2318,
+  "spares_p95": 1,
+  "broken_chain_pct": 0.125,
+  "graph_s": 1.76,
+  "solve_s": 23.12,
+  "optimization_s": 21.36,
+  "total_pipeline_s": 386.96,
   "graph": {
     "source": "relate",
-    "arcs_solver": 107273,
-    "arcs_store": 26638,
+    "arcs_solver": 106742,
+    "arcs_store": 26519,
+    "arcs_used": 26519,
+    "arcs_full_legal": 106742,
     "pruning": "top_30_per_trip_plus_route_stop",
     "depot_access_edges": 1638,
     "depot_feasible_roundtrips": 1638,
     "nodes_queried": 822,
-    "rels_queried": 28276,
-    "query_s": 1.3041
+    "rels_queried": 28157,
+    "query_s": 1.0535
   },
-  "memory_mb": 974.4,
+  "memory_mb": 1234.2,
   "ilp_slice_trips": 180,
-  "ilp_vehicles": 19,
+  "ilp_vehicles": 28,
   "ilp_bound": 16,
   "ilp_gap_pct": 0.0,
-  "plan_hash": "sha256:2fc05dad3dbf668a880f551af0a2b9fddf3bb04229aa1dc0d327b7faea2d9447",
+  "plan_hash": "sha256:19968f48bc09834f3064d1c8b6fa4f8208833c612b9103e6bcf4d57496215a78",
   "legal": true,
-  "objective_J": 4.695,
+  "objective_J": 19.104,
   "diagnostic_note": "score_v1 and Band A/B/C are internal tuning diagnostics, not external agency validation",
   "loss_breakdown": {
-    "fleet_term": 3.692,
-    "deadhead_term": 0.777,
-    "robustness_term": 0.225,
+    "fleet_term": 17.971,
+    "deadhead_term": 1.053,
+    "robustness_term": 0.08,
     "time_term": 0.0,
     "gate_penalty": 0.0,
-    "total_J": 4.695
+    "total_J": 19.104
   },
   "evaluation_matrix": {
-    "deadhead_ratio_pct": 7.77,
-    "total_km_day": 15744.0,
-    "total_drive_hours_day": 612.41,
-    "mean_chain_drive_hours": 8.63,
-    "median_chain_drive_hours": 8.73,
-    "drive_hours_iqr": 0.41,
-    "driving_cap_use_pct": 95.8,
-    "annual_vehicle_usd": 21300000.0,
-    "annual_driver_usd": 7823502.0,
-    "annual_fuel_usd": 2585952.0,
-    "annual_operating_usd": 31709454.0,
-    "annual_vehicle_savings_usd": 1800000.0,
-    "co2_proxy_kg_day": 18105.6,
+    "deadhead_ratio_pct": 10.53,
+    "total_km_day": 16146.4,
+    "total_drive_hours_day": 634.09,
+    "mean_chain_drive_hours": 6.34,
+    "median_chain_drive_hours": 6.48,
+    "drive_hours_iqr": 2.46,
+    "driving_cap_use_pct": 70.5,
+    "spread_utilisation_pct": 85.4,
+    "annual_vehicle_usd": 30000000.0,
+    "annual_driver_usd": 8100510.0,
+    "annual_fuel_usd": 2652043.0,
+    "annual_operating_usd": 40752553.0,
+    "annual_vehicle_savings_usd": 3600000.0,
+    "co2_proxy_kg_day": 18568.3,
     "pareto": {
-      "vehicles": 71,
-      "deadhead_km": 1135.3,
-      "spares_p95": 2,
-      "solve_s": 11.31,
-      "objective_J": 4.695
+      "vehicles": 100,
+      "deadhead_km": 1537.7,
+      "spares_p95": 1,
+      "solve_s": 23.12,
+      "objective_J": 19.104
     }
   },
   "baseline": {
@@ -87,431 +90,259 @@
     "block_p90_span_min": 1037.9,
     "max_concurrent_blocks": 45,
     "sum_span_hours": 701.08,
-    "operator_vehicles": 77,
+    "operator_vehicles": 112,
     "unused_join_pairs": 0,
     "max_pairwise_block_merges": 0,
-    "greedy_baseline_vehicles": 97,
+    "greedy_baseline_vehicles": 117,
     "method": "published_blocks_repaired_and_chained_under_active_rules"
   },
   "scenarios": {
     "rule_price": {
-      "R2": 4,
-      "R3": 0,
-      "R5": 8,
-      "R7": 0,
-      "R8": 1
+      "R2": 5,
+      "R3": 4,
+      "R5": 0,
+      "R7": 2,
+      "R8": 2,
+      "R10": 27,
+      "R11": 4
     },
     "depot_closed": {
-      "vehicles": 74,
-      "deadhead_km": 1651.5
+      "vehicles": 102,
+      "deadhead_km": 2514.5
     },
     "electric": {
-      "vehicles": 77,
-      "infeasible_chains": 37
+      "vehicles": 100,
+      "infeasible_chains": 9
     },
     "cut_k": {
       "k": 5,
-      "dropped_trips": 41
+      "dropped_trips": 21
     }
   },
   "coverage": {
-    "demand_total": 7945810.6,
-    "demand_covered": 5310570.2,
-    "covered_share": 0.6683,
+    "demand_total": 444257.0,
+    "demand_covered": 260983.0,
+    "covered_share": 0.5875,
     "walk_radius_m": 400,
-    "demand_source": "proxy"
+    "demand_source": "population",
+    "resolution_m": 250,
+    "source_url": "US Census Bureau, 2020 Decennial Census (P.L. 94-171) block POP100 via TIGERweb tigerWMS_Census2020 layer 10 (public domain); see data/SOURCES.md",
+    "covered_share_population": 0.5875,
+    "stop_access_share": 0.6683,
+    "demand_clip": "clipped to stop bounding box + 1.5 km: 5347/8199 points, 444,257 of 561,504 weight",
+    "metric_name": "covered_share_population"
   },
   "routes": {
-    "candidates": 33,
+    "candidates": 29,
     "chosen": 1,
     "vehicles_added": 5,
-    "coverage_share_after": 0.6772,
-    "gain_per_vehicle": 14126.1,
+    "coverage_share_after": 0.5941,
+    "gain_per_vehicle": 591.0,
     "selection": {
       "method": "exact_cpsat",
       "solver_status": "OPTIMAL",
       "optimal_within_candidate_set": true,
-      "objective": 70630.51
+      "objective": 2955.0
     }
   },
   "warnings": [],
   "notes": "operator vehicles estimated by chaining published block_id run groups under active rules",
-  "band": "C",
+  "band": "Fail",
   "vehicles_lb_concurrency": 38,
-  "vehicles_lb_hours": 65,
-  "vehicles_lb_cover": 50,
-  "gap_pct_concurrency_only": 86.84,
+  "vehicles_lb_hours": 66,
+  "vehicles_lb_cover": 54,
+  "gap_pct_concurrency_only": 163.16,
   "deterministic": true,
+  "determinism_basis": "work counters + CP-SAT deterministic time (no wall-clock exits); re-solve plan_hash match",
+  "model_version": 2,
+  "locked_rules_hash": "sha256:d32f6334b148feb564f69233e78e5c72fad67097f186c09f6bddbe6f894a6df1",
+  "vehicles_lb_spread": 69,
   "duplicated_trips": 0,
   "violating_chains": 0,
   "locked_rule_changes": [],
-  "flow_chains_ssp": 50,
-  "flow_chains_assignment": 50,
+  "flow_chains_ssp": 55,
+  "flow_chains_assignment": 55,
   "two_solvers_agree": true,
   "scenario_detail": {
     "rule_price": [
       {
         "rule": "R2",
-        "vehicles_without_rule": 67,
+        "vehicles_without_rule": 95,
+        "cost_vehicles": 5,
+        "cost_usd_per_year": 1500000
+      },
+      {
+        "rule": "R3",
+        "vehicles_without_rule": 96,
         "cost_vehicles": 4,
         "cost_usd_per_year": 1200000
       },
       {
-        "rule": "R3",
-        "vehicles_without_rule": 71,
+        "rule": "R5",
+        "vehicles_without_rule": 100,
         "cost_vehicles": 0,
         "cost_usd_per_year": 0,
         "note": "0 vehicles saved under 2s relaxed re-solve"
       },
       {
-        "rule": "R5",
-        "vehicles_without_rule": 63,
-        "cost_vehicles": 8,
-        "cost_usd_per_year": 2400000
-      },
-      {
         "rule": "R7",
-        "vehicles_without_rule": 71,
-        "cost_vehicles": 0,
-        "cost_usd_per_year": 0,
-        "note": "0 vehicles saved: active daily chain distances are below vehicle_range_km"
+        "vehicles_without_rule": 98,
+        "cost_vehicles": 2,
+        "cost_usd_per_year": 600000
       },
       {
         "rule": "R8",
-        "vehicles_without_rule": 70,
-        "cost_vehicles": 1,
-        "cost_usd_per_year": 300000
+        "vehicles_without_rule": 98,
+        "cost_vehicles": 2,
+        "cost_usd_per_year": 600000
+      },
+      {
+        "rule": "R10",
+        "vehicles_without_rule": 73,
+        "cost_vehicles": 27,
+        "cost_usd_per_year": 8100000
+      },
+      {
+        "rule": "R11",
+        "vehicles_without_rule": 96,
+        "cost_vehicles": 4,
+        "cost_usd_per_year": 1200000
       }
     ],
     "depot_closed": {
       "closed_depot": "D2",
-      "vehicles": 74,
-      "base_vehicles": 71,
-      "extra_vehicles": 3,
-      "deadhead_km": 1651.5,
-      "extra_deadhead_km": 516.2,
-      "extra_cost_usd_per_year": 959238,
+      "vehicles": 102,
+      "base_vehicles": 100,
+      "extra_vehicles": 2,
+      "deadhead_km": 2514.5,
+      "extra_deadhead_km": 976.8,
+      "extra_cost_usd_per_year": 712092,
       "legal": true,
       "uses_closed_depot": false,
-      "splits_created": 134
+      "splits_created": 126
     },
     "electric": {
       "range_km": 220.0,
       "charge_min": 60,
-      "vehicles": 77,
-      "base_vehicles": 71,
-      "extra_vehicles": 6,
-      "base_chains_that_fit": 34,
-      "infeasible_chains": 37,
+      "vehicles": 100,
+      "base_vehicles": 100,
+      "extra_vehicles": 0,
+      "base_chains_that_fit": 91,
+      "infeasible_chains": 9,
       "infeasible_detail": [
-        {
-          "chain": 1,
-          "rules": [
-            "R5"
-          ],
-          "km": 225.4
-        },
-        {
-          "chain": 3,
-          "rules": [
-            "R7"
-          ],
-          "km": 225.4
-        },
-        {
-          "chain": 4,
-          "rules": [
-            "R7"
-          ],
-          "km": 233.3
-        },
-        {
-          "chain": 7,
-          "rules": [
-            "R7"
-          ],
-          "km": 241.3
-        },
-        {
-          "chain": 8,
-          "rules": [
-            "R5"
-          ],
-          "km": 274.8
-        },
         {
           "chain": 10,
           "rules": [
-            "R5"
+            "R4"
           ],
-          "km": 230.3
+          "km": 203.8
         },
         {
-          "chain": 11,
+          "chain": 18,
           "rules": [
             "R7"
           ],
-          "km": 245.3
-        },
-        {
-          "chain": 12,
-          "rules": [
-            "R5"
-          ],
-          "km": 234.1
-        },
-        {
-          "chain": 13,
-          "rules": [
-            "R5"
-          ],
-          "km": 243.8
-        },
-        {
-          "chain": 16,
-          "rules": [
-            "R5"
-          ],
-          "km": 219.4
-        },
-        {
-          "chain": 17,
-          "rules": [
-            "R7"
-          ],
-          "km": 249.9
+          "km": 235.2
         },
         {
           "chain": 19,
           "rules": [
-            "R5"
+            "R7"
           ],
-          "km": 237.1
+          "km": 220.3
         },
         {
-          "chain": 21,
-          "rules": [
-            "R5"
-          ],
-          "km": 256.8
-        },
-        {
-          "chain": 23,
+          "chain": 30,
           "rules": [
             "R7"
           ],
-          "km": 246.0
+          "km": 233.8
         },
         {
-          "chain": 24,
+          "chain": 36,
           "rules": [
             "R7"
           ],
-          "km": 243.2
+          "km": 220.8
         },
         {
-          "chain": 25,
-          "rules": [
-            "R5"
-          ],
-          "km": 260.1
-        },
-        {
-          "chain": 26,
-          "rules": [
-            "R5"
-          ],
-          "km": 242.6
-        },
-        {
-          "chain": 27,
+          "chain": 40,
           "rules": [
             "R7"
           ],
-          "km": 245.7
+          "km": 240.0
         },
         {
-          "chain": 28,
-          "rules": [
-            "R5"
-          ],
-          "km": 236.2
-        },
-        {
-          "chain": 29,
+          "chain": 42,
           "rules": [
             "R7"
           ],
-          "km": 236.6
-        },
-        {
-          "chain": 33,
-          "rules": [
-            "R7"
-          ],
-          "km": 228.3
-        },
-        {
-          "chain": 35,
-          "rules": [
-            "R7"
-          ],
-          "km": 229.8
-        },
-        {
-          "chain": 38,
-          "rules": [
-            "R7"
-          ],
-          "km": 223.6
-        },
-        {
-          "chain": 41,
-          "rules": [
-            "R7"
-          ],
-          "km": 234.0
-        },
-        {
-          "chain": 43,
-          "rules": [
-            "R4",
-            "R5",
-            "R7"
-          ],
-          "km": 275.5
+          "km": 230.8
         },
         {
           "chain": 44,
           "rules": [
             "R7"
           ],
-          "km": 239.1
+          "km": 258.3
         },
         {
-          "chain": 45,
-          "rules": [
-            "R5"
-          ],
-          "km": 254.3
-        },
-        {
-          "chain": 46,
-          "rules": [
-            "R5"
-          ],
-          "km": 270.0
-        },
-        {
-          "chain": 48,
-          "rules": [
-            "R5"
-          ],
-          "km": 241.4
-        },
-        {
-          "chain": 49,
+          "chain": 80,
           "rules": [
             "R7"
           ],
-          "km": 224.8
-        },
-        {
-          "chain": 52,
-          "rules": [
-            "R5"
-          ],
-          "km": 239.7
-        },
-        {
-          "chain": 54,
-          "rules": [
-            "R7"
-          ],
-          "km": 249.3
-        },
-        {
-          "chain": 55,
-          "rules": [
-            "R7"
-          ],
-          "km": 223.6
-        },
-        {
-          "chain": 58,
-          "rules": [
-            "R7"
-          ],
-          "km": 251.3
-        },
-        {
-          "chain": 63,
-          "rules": [
-            "R7"
-          ],
-          "km": 253.1
-        },
-        {
-          "chain": 67,
-          "rules": [
-            "R4"
-          ],
-          "km": 210.8
-        },
-        {
-          "chain": 70,
-          "rules": [
-            "R7"
-          ],
-          "km": 234.6
+          "km": 222.2
         }
       ],
-      "charges_used": 54,
+      "charges_used": 27,
       "legal": true,
       "energy_never_negative": true,
-      "splits_created": 37
+      "splits_created": 11
     },
     "cut_k": {
       "k": 5,
-      "vehicles": 66,
-      "base_vehicles": 71,
+      "vehicles": 95,
+      "base_vehicles": 100,
       "vehicles_removed": 5,
-      "dropped_trips": 41,
-      "rescued_trips": 8,
-      "rider_weight_lost": 2138.71,
-      "rider_weight_share_pct": 2.454,
+      "dropped_trips": 21,
+      "rescued_trips": 13,
+      "rider_weight_lost": 735.98,
+      "rider_weight_share_pct": 0.844,
       "dropped_by_route": {
-        "A": 17,
-        "D": 2,
-        "F": 12,
+        "A": 4,
+        "B": 4,
+        "C": 1,
+        "F": 7,
+        "G": 1,
         "H": 1,
-        "S": 9
+        "R": 1,
+        "S": 2
       },
       "cheapest_chains_dropped": [
         {
-          "chain": 31,
-          "weight": 249.7,
-          "trips": 9
+          "chain": 56,
+          "weight": 135.11,
+          "trips": 7
         },
         {
-          "chain": 68,
-          "weight": 253.53,
-          "trips": 9
+          "chain": 78,
+          "weight": 303.25,
+          "trips": 7
         },
         {
-          "chain": 26,
-          "weight": 626.84,
-          "trips": 10
+          "chain": 93,
+          "weight": 303.83,
+          "trips": 7
         },
         {
-          "chain": 43,
-          "weight": 645.88,
-          "trips": 12
+          "chain": 75,
+          "weight": 321.24,
+          "trips": 6
         },
         {
-          "chain": 11,
-          "weight": 679.12,
-          "trips": 9
+          "chain": 72,
+          "weight": 328.15,
+          "trips": 7
         }
       ],
       "legal": true,
@@ -521,9 +352,9 @@
   "evidence": {
     "arcs": {
       "trips": 819,
-      "pairs_examined": 26638,
-      "arcs_kept": 26638,
-      "build_seconds": 0.9206
+      "pairs_examined": 26519,
+      "arcs_kept": 26519,
+      "build_seconds": 0.9791
     },
     "deadhead_pairs": [
       {
@@ -536,7 +367,7 @@
         "distance_km": 2.285,
         "deadhead_s": 412,
         "gap_s": 1560,
-        "needed_s": 712,
+        "needed_s": 1012,
         "possible": true,
         "arc_cost": 314.53
       },
@@ -550,23 +381,23 @@
         "distance_km": 17.798,
         "deadhead_s": 3204,
         "gap_s": -600,
-        "needed_s": 3504,
+        "needed_s": 3804,
         "possible": false,
         "arc_cost": null
       },
       {
         "from_trip": "4557010",
-        "to_trip": "5689010",
+        "to_trip": "1701010",
         "from_stop": "2989",
-        "to_stop": "2991",
+        "to_stop": "2473",
         "from_stop_name": "Hughes at S Park",
-        "to_stop_name": "Hughes at S Park",
-        "distance_km": 0.019,
-        "deadhead_s": 120,
-        "gap_s": 660,
-        "needed_s": 420,
+        "to_stop_name": "N Brooks at W Johnson",
+        "distance_km": 3.661,
+        "deadhead_s": 659,
+        "gap_s": 1620,
+        "needed_s": 1259,
         "possible": true,
-        "arc_cost": 76.48
+        "arc_cost": 571.85
       },
       {
         "from_trip": "897010",
@@ -578,23 +409,23 @@
         "distance_km": 11.513,
         "deadhead_s": 2073,
         "gap_s": -540,
-        "needed_s": 2373,
+        "needed_s": 2673,
         "possible": false,
         "arc_cost": null
       },
       {
         "from_trip": "4786010",
-        "to_trip": "5339010",
+        "to_trip": "1438010",
         "from_stop": "2991",
-        "to_stop": "2989",
+        "to_stop": "2991",
         "from_stop_name": "Hughes at S Park",
         "to_stop_name": "Hughes at S Park",
-        "distance_km": 0.019,
-        "deadhead_s": 120,
+        "distance_km": 0.0,
+        "deadhead_s": 0,
         "gap_s": 660,
-        "needed_s": 420,
+        "needed_s": 600,
         "possible": true,
-        "arc_cost": 76.48
+        "arc_cost": 0.0
       },
       {
         "from_trip": "1519010",
@@ -606,7 +437,7 @@
         "distance_km": 20.436,
         "deadhead_s": 3679,
         "gap_s": -360,
-        "needed_s": 3979,
+        "needed_s": 4279,
         "possible": false,
         "arc_cost": null
       },
@@ -620,7 +451,7 @@
         "distance_km": 0.027,
         "deadhead_s": 120,
         "gap_s": 1140,
-        "needed_s": 420,
+        "needed_s": 720,
         "possible": true,
         "arc_cost": 76.65
       },
@@ -634,7 +465,7 @@
         "distance_km": 8.325,
         "deadhead_s": 1499,
         "gap_s": -540,
-        "needed_s": 1799,
+        "needed_s": 2099,
         "possible": false,
         "arc_cost": null
       },
@@ -648,7 +479,7 @@
         "distance_km": 0.028,
         "deadhead_s": 120,
         "gap_s": 1020,
-        "needed_s": 420,
+        "needed_s": 720,
         "possible": true,
         "arc_cost": 76.68
       },
@@ -662,7 +493,7 @@
         "distance_km": 1.702,
         "deadhead_s": 307,
         "gap_s": -600,
-        "needed_s": 607,
+        "needed_s": 907,
         "possible": false,
         "arc_cost": null
       },
@@ -676,7 +507,7 @@
         "distance_km": 0.072,
         "deadhead_s": 120,
         "gap_s": 720,
-        "needed_s": 420,
+        "needed_s": 720,
         "possible": true,
         "arc_cost": 77.72
       },
@@ -690,7 +521,7 @@
         "distance_km": 10.365,
         "deadhead_s": 1866,
         "gap_s": -540,
-        "needed_s": 2166,
+        "needed_s": 2466,
         "possible": false,
         "arc_cost": null
       },
@@ -704,7 +535,7 @@
         "distance_km": 0.0,
         "deadhead_s": 0,
         "gap_s": 600,
-        "needed_s": 300,
+        "needed_s": 600,
         "possible": true,
         "arc_cost": 0.0
       },
@@ -718,23 +549,23 @@
         "distance_km": 0.001,
         "deadhead_s": 1,
         "gap_s": -420,
-        "needed_s": 301,
+        "needed_s": 601,
         "possible": false,
         "arc_cost": null
       },
       {
         "from_trip": "4551010",
-        "to_trip": "1475010",
+        "to_trip": "6449010",
         "from_stop": "2989",
-        "to_stop": "2991",
+        "to_stop": "1",
         "from_stop_name": "Hughes at S Park",
-        "to_stop_name": "Hughes at S Park",
-        "distance_km": 0.019,
-        "deadhead_s": 120,
-        "gap_s": 660,
-        "needed_s": 420,
+        "to_stop_name": "Langdon at N Park",
+        "distance_km": 4.027,
+        "deadhead_s": 725,
+        "gap_s": 1560,
+        "needed_s": 1325,
         "possible": true,
-        "arc_cost": 76.48
+        "arc_cost": 629.11
       },
       {
         "from_trip": "5505010",
@@ -746,23 +577,23 @@
         "distance_km": 12.07,
         "deadhead_s": 2173,
         "gap_s": -480,
-        "needed_s": 2473,
+        "needed_s": 2773,
         "possible": false,
         "arc_cost": null
       },
       {
         "from_trip": "5532010",
-        "to_trip": "3176010",
+        "to_trip": "2921010",
         "from_stop": "2653",
-        "to_stop": "2653",
+        "to_stop": "2834",
         "from_stop_name": "Independence at E Washington",
-        "to_stop_name": "Independence at E Washington",
-        "distance_km": 0.0,
-        "deadhead_s": 0,
-        "gap_s": 540,
-        "needed_s": 300,
+        "to_stop_name": "Hanson at Metro Garage",
+        "distance_km": 2.86,
+        "deadhead_s": 515,
+        "gap_s": 1740,
+        "needed_s": 1115,
         "possible": true,
-        "arc_cost": 0.0
+        "arc_cost": 446.88
       },
       {
         "from_trip": "474010",
@@ -774,7 +605,7 @@
         "distance_km": 0.001,
         "deadhead_s": 1,
         "gap_s": -600,
-        "needed_s": 301,
+        "needed_s": 601,
         "possible": false,
         "arc_cost": null
       },
@@ -788,7 +619,7 @@
         "distance_km": 0.021,
         "deadhead_s": 120,
         "gap_s": 1140,
-        "needed_s": 420,
+        "needed_s": 720,
         "possible": true,
         "arc_cost": 86.96
       },
@@ -802,7 +633,7 @@
         "distance_km": 1.398,
         "deadhead_s": 252,
         "gap_s": -540,
-        "needed_s": 552,
+        "needed_s": 852,
         "possible": false,
         "arc_cost": null
       }
@@ -824,21 +655,21 @@
       "expected": 0
     },
     "flow": {
-      "ssp_chains": 50,
-      "ssp_cost": 999444,
-      "ssp_seconds": 0.0587,
-      "assignment_chains": 50,
-      "assignment_cost": 999444,
-      "assignment_seconds": 0.0091
+      "ssp_chains": 55,
+      "ssp_cost": 2358808,
+      "ssp_seconds": 0.0628,
+      "assignment_chains": 55,
+      "assignment_cost": 2358808,
+      "assignment_seconds": 0.0186
     },
     "repair": {
       "policy": "split_first_break",
-      "splits_created": 117,
-      "merges": 96,
-      "effective_splits": 4,
+      "splits_created": 110,
+      "merges": 65,
+      "effective_splits": 14,
       "splits_by_rule": {
-        "R4": 4,
-        "R5": 1
+        "R10": 2,
+        "R4": 13
       }
     },
     "slice": {
@@ -847,57 +678,109 @@
         "A",
         "B"
       ],
-      "flow_chains": 12,
-      "flow_repaired_vehicles": 19,
-      "ilp_vehicles": 19,
+      "flow_chains": 14,
+      "flow_repaired_vehicles": 28,
+      "ilp_vehicles": 28,
       "ilp_bound": 16,
       "ilp_gap_pct": 0.0,
       "status": "FEASIBLE",
-      "solve_seconds": 20.196,
-      "warning": null
+      "solve_seconds": 66.699,
+      "warning": null,
+      "label": "dense_largest_routes",
+      "hinted": true,
+      "heuristic_vehicles": 28,
+      "gap_to_bound_pct": 75.0
     },
     "utilisation": {
-      "drive_pct": 54.26,
-      "break_pct": 34.66,
-      "gap_pct": 11.08
+      "drive_pct": 57.09,
+      "break_pct": 27.98,
+      "gap_pct": 14.93
     },
     "robust": {
-      "spares_p95": 2,
-      "spares_mean": 0.785,
-      "broken_chain_pct": 1.761,
+      "spares_p95": 1,
+      "spares_mean": 0.11,
+      "broken_chain_pct": 0.125,
       "n_sim": 200,
       "seed": 42,
       "delay_mu": 4.5,
       "delay_sigma": 0.6,
-      "connections": 748,
+      "connections": 719,
       "note": "delay model is an assumed lognormal distribution (not calibrated on AVL data)"
     },
     "bound": {
-      "vehicles": 71,
+      "vehicles": 100,
       "lb_concurrency": 38,
       "lb_entry": 0,
-      "lb_hours": 65,
+      "lb_hours": 66,
       "lb_hours_trips_only": 62,
-      "min_total_drive_hours": 581.88,
-      "lb_cover": 50,
-      "lb": 65,
-      "gap_pct": 9.23,
-      "gap_pct_concurrency_only": 86.84,
+      "min_total_drive_hours": 586.42,
+      "lb_cover": 54,
+      "lb_spread": 69,
+      "lb": 69,
+      "gap_pct": 44.93,
+      "gap_pct_concurrency_only": 163.16,
       "unreachable_from_depot": 0,
       "valid": true,
       "warnings": [],
-      "note": "LB = max(concurrency+entry, ceil(min_R5_R6_drive_s / R5_limit), path_cover)"
+      "note": "LB = max(concurrency+entry, ceil(min_R5_R6_drive_s / R5_limit), path_cover, R10 spread-window cover)"
     },
     "graph": {
       "source": "relate",
-      "arcs_solver": 107273,
-      "arcs_store": 26638,
+      "arcs_solver": 106742,
+      "arcs_store": 26519,
+      "arcs_used": 26519,
+      "arcs_full_legal": 106742,
       "pruning": "top_30_per_trip_plus_route_stop",
       "depot_access_edges": 1638,
       "depot_feasible_roundtrips": 1638,
       "nodes_queried": 822,
-      "rels_queried": 28276,
-      "query_s": 1.3041
+      "rels_queried": 28157,
+      "query_s": 1.0535
     }
-  }
+  },
+  "ilp_slices": [
+    {
+      "slice": "dense_largest_routes",
+      "trips": 180,
+      "share_of_day_pct": 22.0,
+      "routes": 2,
+      "hinted_with_plan": true,
+      "status": "FEASIBLE",
+      "heuristic_vehicles": 28,
+      "cpsat_vehicles": 28,
+      "cpsat_bound": 16,
+      "gap_to_bound_pct": 75.0,
+      "seconds": 66.699,
+      "arc_set": "all legal transitions in the slice (R6+R11, deadhead <= max_deadhead_s)"
+    },
+    {
+      "slice": "random_10pct_seed42",
+      "trips": 82,
+      "share_of_day_pct": 10.0,
+      "routes": 15,
+      "hinted_with_plan": false,
+      "status": "FEASIBLE",
+      "heuristic_vehicles": 19,
+      "cpsat_vehicles": 21,
+      "cpsat_bound": 10,
+      "gap_to_bound_pct": 90.0,
+      "seconds": 34.127,
+      "arc_set": "all legal transitions in the slice (R6+R11, deadhead <= max_deadhead_s)"
+    },
+    {
+      "slice": "worst_deadhead_routes",
+      "trips": 164,
+      "share_of_day_pct": 20.0,
+      "routes": 3,
+      "hinted_with_plan": false,
+      "status": "FEASIBLE",
+      "heuristic_vehicles": 32,
+      "cpsat_vehicles": 36,
+      "cpsat_bound": 20,
+      "gap_to_bound_pct": 60.0,
+      "seconds": 57.763,
+      "arc_set": "all legal transitions in the slice (R6+R11, deadhead <= max_deadhead_s)"
+    }
+  ],
+  "exactness_statement": "Exact CP-SAT checks cover 3 slices (426 trip-slots, up to 22.0% of the day each); the whole-day statement rests on the lower bound: the plan uses 100 vehicles, at most 44.93% above LB 69 under R1-R12."
 }

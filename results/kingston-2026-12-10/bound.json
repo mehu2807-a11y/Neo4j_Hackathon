@@ -1,16 +1,17 @@
 {
-  "vehicles": 91,
+  "vehicles": 134,
   "lb_concurrency": 58,
   "lb_entry": 0,
-  "lb_hours": 85,
+  "lb_hours": 86,
   "lb_hours_trips_only": 83,
-  "min_total_drive_hours": 764.27,
-  "lb_cover": 78,
-  "lb": 85,
-  "gap_pct": 7.06,
-  "gap_pct_concurrency_only": 56.9,
+  "min_total_drive_hours": 766.8,
+  "lb_cover": 86,
+  "lb_spread": 88,
+  "lb": 88,
+  "gap_pct": 52.27,
+  "gap_pct_concurrency_only": 131.03,
   "unreachable_from_depot": 0,
   "valid": true,
   "warnings": [],
-  "note": "LB = max(concurrency+entry, ceil(min_R5_R6_drive_s / R5_limit), path_cover)"
+  "note": "LB = max(concurrency+entry, ceil(min_R5_R6_drive_s / R5_limit), path_cover, R10 spread-window cover)"
 }

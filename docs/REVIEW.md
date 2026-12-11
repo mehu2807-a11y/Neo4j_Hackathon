@@ -10,6 +10,13 @@ by `scripts/sync_docs.py` (the block below), so they cannot drift.
 ## Current numbers (synced)
 
 <!-- BEGIN_SYNC:REVIEW_NOW -->
+- Fleets now: madison-2026-12-10=204 (LB 153, gap 33.33%, band Fail), madison-2026-12-12=108 (LB 77, gap 40.26%, band Fail), madison-2026-12-13=100 (LB 69, gap 44.93%, band Fail), kingston-2026-12-10=134 (LB 88, gap 52.27%, band Fail).
+- Baseline: 211 published groups -> 245 chained operator vehicles; saved 41.
+- Graph: arcs_store=477622, arcs_solver=477622, pruning=none, source=relate.
+- Coverage: demand_source=population, covered_share_population=0.6756, stop_access_share=0.7751.
+- Exact slices: 3 (dense_largest_routes gap 41.67%, random_10pct_seed42 gap 60.0%, worst_deadhead_routes gap 20.0%).
+- Determinism: deterministic=True, basis: work counters + CP-SAT deterministic time (no wall-clock exits); re-solve plan_hash match; model_version=2.
+- Warnings recorded in metrics: 0.
 <!-- END_SYNC:REVIEW_NOW -->
 
 ## Findings

@@ -21,6 +21,9 @@ Transit schedulers are asked "why do we need this many buses?", "what does the 1
 ## Results (synced)
 
 <!-- BEGIN_SYNC:DEVPOST_METRICS -->
+- **Madison Metro weekday:** 1,704 trips, **204 legal vehicles** under R1-R12, lower bound 153 (gap 33.33%). Chaining the operator's 211 published run groups under the same rules needs 245.
+- **Kingston Transit weekday (validation feed, not tuned on):** 1,485 trips, **134 vehicles**, lower bound 88 (gap 52.27%), chained operator groups 192.
+- **Coverage:** 67.6% of Madison service-area residents within 400 m of service (2020 Census); 68.8% with the best corridor.
 <!-- END_SYNC:DEVPOST_METRICS -->
 
 ## How we use Relate

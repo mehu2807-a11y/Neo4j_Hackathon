@@ -85,7 +85,7 @@ def block_rules(wk: dict[str, Any], king: dict[str, Any]) -> str:
 def block_exact(wk: dict[str, Any]) -> str:
     rows = wk.get("ilp_slices") or []
     lines = [
-        "| Slice (Madison weekday) | Trips | Share of day | Hinted with plan | CP-SAT status | Heuristic | CP-SAT proven bound | Gap to bound | Seconds |",
+        "| Slice (Madison weekday) | Trips | Share of day | Hinted with plan | CP-SAT status | Heuristic | Proven bound (CP-SAT, or the valid cut if UNKNOWN) | Gap to bound | Seconds |",
         "| --- | ---: | ---: | :---: | --- | ---: | ---: | ---: | ---: |",
     ]
     for r in rows:
